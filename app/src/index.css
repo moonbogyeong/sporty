@@ -152,10 +152,181 @@ body {
 
 /* 섹션 제목 */
 .section-heading {
-  margin: 36px 0 16px;
+  margin: 44px 0 16px;
   font-size: 22px;
   font-weight: 800;
 }
+
+/* 성향 테스트 */
+.quiz {
+  margin-top: 28px;
+}
+.quiz-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+}
+.quiz-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.quiz-progress span {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+.bar {
+  height: 6px;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--lime);
+  transition: width 0.25s;
+}
+.quiz-question {
+  font-size: 24px;
+  font-weight: 800;
+  margin-bottom: 24px;
+}
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.quiz-option {
+  text-align: left;
+  background: #20261d;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 16px 18px;
+  border-radius: 12px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.quiz-option:hover {
+  background: var(--lime);
+  color: var(--ink);
+  border-color: var(--lime);
+  font-weight: 700;
+}
+.quiz-back {
+  margin-top: 20px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+.quiz-back:hover { color: var(--lime); }
+
+/* 결과 */
+.result {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+}
+.result-heading {
+  font-size: 26px;
+  font-weight: 800;
+}
+.result-sub {
+  color: var(--muted);
+  margin: 8px 0 24px;
+}
+.rec-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+@media (max-width: 680px) {
+  .rec-list { grid-template-columns: 1fr; }
+}
+.rec-card {
+  background: #20261d;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  position: relative;
+}
+.rec-card--top {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 2px rgba(195, 245, 60, 0.2);
+}
+.rec-rank {
+  display: inline-block;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+.rec-name {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.rec-meta {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+.rec-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rec-info div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+.rec-info dt { color: var(--muted); }
+.rec-info dd { font-weight: 600; text-align: right; }
+.retry-btn {
+  margin-top: 24px;
+  background: var(--lime);
+  color: var(--ink);
+  border: none;
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+.retry-btn:hover { background: var(--lime-dim); }
+
+/* 전체 종목 둘러보기 (보조) */
+.browse {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+@media (max-width: 680px) {
+  .browse { grid-template-columns: 1fr; }
+}
+.browse-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.browse-name { font-weight: 700; }
+.browse-meta { font-size: 12px; color: var(--muted); }
 
 /* 레이아웃 */
 .layout {

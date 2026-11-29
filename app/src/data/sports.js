@@ -1,94 +1,109 @@
-// SPORTY 종목 데이터 (Sprint 1: 프런트엔드 내 데이터, 2주차에 DynamoDB로 이전 예정)
+// SPORTY 종목 데이터
+// traits: 추천 매칭용 성향 태그 (테스트 답변과 비교해 점수 계산)
+//   place: indoor | outdoor | both
+//   social: solo | team | both
+//   intensity: 1(낮음)~5(높음)
+//   difficulty: 1(쉬움)~5(어려움)
+//   budget: low | mid | high  (시작 비용/장비 부담)
 export const sports = [
+  { id: 'running',   name: '러닝',     category: '아웃도어', indoorOutdoor: '실외',      difficulty: 1, caloriesPerHour: 700, equipment: ['러닝화'],
+    traits: { place: 'outdoor', social: 'solo', intensity: 4, difficulty: 1, budget: 'low' } },
+  { id: 'yoga',      name: '요가',     category: '피트니스', indoorOutdoor: '실내',      difficulty: 1, caloriesPerHour: 250, equipment: ['요가매트'],
+    traits: { place: 'indoor', social: 'solo', intensity: 2, difficulty: 1, budget: 'low' } },
+  { id: 'badminton', name: '배드민턴', category: '라켓',     indoorOutdoor: '실내',      difficulty: 2, caloriesPerHour: 450, equipment: ['라켓', '셔틀콕'],
+    traits: { place: 'indoor', social: 'team', intensity: 3, difficulty: 2, budget: 'low' } },
+  { id: 'swimming',  name: '수영',     category: '수상',     indoorOutdoor: '실내',      difficulty: 3, caloriesPerHour: 600, equipment: ['수영복', '수경'],
+    traits: { place: 'indoor', social: 'solo', intensity: 4, difficulty: 3, budget: 'mid' } },
+  { id: 'cycling',   name: '사이클링', category: '아웃도어', indoorOutdoor: '실외',      difficulty: 2, caloriesPerHour: 500, equipment: ['자전거', '헬멧'],
+    traits: { place: 'outdoor', social: 'both', intensity: 3, difficulty: 2, budget: 'high' } },
+  { id: 'climbing',  name: '클라이밍', category: '아웃도어', indoorOutdoor: '실내/실외', difficulty: 3, caloriesPerHour: 500, equipment: ['암벽화', '초크'],
+    traits: { place: 'both', social: 'solo', intensity: 4, difficulty: 3, budget: 'mid' } },
+  { id: 'soccer',    name: '축구',     category: '구기',     indoorOutdoor: '실외',      difficulty: 3, caloriesPerHour: 650, equipment: ['축구화', '유니폼'],
+    traits: { place: 'outdoor', social: 'team', intensity: 5, difficulty: 3, budget: 'mid' } },
+  { id: 'tennis',    name: '테니스',   category: '라켓',     indoorOutdoor: '실외',      difficulty: 4, caloriesPerHour: 550, equipment: ['라켓', '테니스공'],
+    traits: { place: 'outdoor', social: 'team', intensity: 4, difficulty: 4, budget: 'high' } },
+]
+
+export const categories = ['전체', ...new Set(sports.map((s) => s.category))]
+
+// 성향 테스트 5문항. 각 선택지는 추천 점수 계산에 쓰이는 값을 가진다.
+export const questions = [
   {
-    id: 'climbing',
-    name: '클라이밍',
-    category: '아웃도어',
-    indoorOutdoor: '실내/실외',
-    difficulty: 3,
-    caloriesPerHour: 500,
-    equipment: ['암벽화', '초크', '하네스(리드 시)'],
-    description:
-      '손과 발로 벽을 오르며 전신 근력과 집중력을 기르는 운동입니다. 실내 암장에서 안전하게 시작할 수 있습니다.',
+    id: 'place',
+    text: '운동은 주로 어디서 하고 싶나요?',
+    options: [
+      { label: '실내에서', value: 'indoor' },
+      { label: '야외에서', value: 'outdoor' },
+      { label: '상관없어요', value: 'both' },
+    ],
   },
   {
-    id: 'badminton',
-    name: '배드민턴',
-    category: '라켓',
-    indoorOutdoor: '실내',
-    difficulty: 2,
-    caloriesPerHour: 450,
-    equipment: ['라켓', '셔틀콕', '실내화'],
-    description:
-      '빠른 반응과 순발력을 기르는 라켓 스포츠입니다. 둘이서 쉽게 즐길 수 있어 입문자에게 좋습니다.',
+    id: 'social',
+    text: '혼자 vs 함께, 어느 쪽이 좋나요?',
+    options: [
+      { label: '혼자 집중', value: 'solo' },
+      { label: '여럿이 함께', value: 'team' },
+      { label: '둘 다 좋아요', value: 'both' },
+    ],
   },
   {
-    id: 'swimming',
-    name: '수영',
-    category: '수상',
-    indoorOutdoor: '실내',
-    difficulty: 3,
-    caloriesPerHour: 600,
-    equipment: ['수영복', '수경', '수모'],
-    description:
-      '관절 부담이 적어 전 연령에게 좋은 전신 유산소 운동입니다. 심폐지구력 향상에 효과적입니다.',
+    id: 'intensity',
+    text: '원하는 운동 강도는?',
+    options: [
+      { label: '가볍게 (낮음)', value: 2 },
+      { label: '적당히 (보통)', value: 3 },
+      { label: '빡세게 (높음)', value: 5 },
+    ],
   },
   {
-    id: 'running',
-    name: '러닝',
-    category: '아웃도어',
-    indoorOutdoor: '실외',
-    difficulty: 1,
-    caloriesPerHour: 700,
-    equipment: ['러닝화'],
-    description:
-      '장비가 거의 필요 없어 가장 쉽게 시작할 수 있는 운동입니다. 심폐지구력과 체지방 감소에 좋습니다.',
+    id: 'difficulty',
+    text: '배우기 난이도는 어느 정도가 좋나요?',
+    options: [
+      { label: '쉽게 시작', value: 1 },
+      { label: '적당한 도전', value: 3 },
+      { label: '어려워도 OK', value: 4 },
+    ],
   },
   {
-    id: 'tennis',
-    name: '테니스',
-    category: '라켓',
-    indoorOutdoor: '실외',
-    difficulty: 4,
-    caloriesPerHour: 550,
-    equipment: ['라켓', '테니스공', '테니스화'],
-    description:
-      '넓은 코트를 뛰며 즐기는 라켓 스포츠입니다. 기술 습득에 시간이 걸리지만 그만큼 성취감이 큽니다.',
-  },
-  {
-    id: 'yoga',
-    name: '요가',
-    category: '피트니스',
-    indoorOutdoor: '실내',
-    difficulty: 1,
-    caloriesPerHour: 250,
-    equipment: ['요가매트', '편한 복장'],
-    description:
-      '유연성과 균형, 호흡을 다스리는 운동입니다. 운동 강도가 낮아 초보자도 부담 없이 시작할 수 있습니다.',
-  },
-  {
-    id: 'soccer',
-    name: '축구',
-    category: '구기',
-    indoorOutdoor: '실외',
-    difficulty: 3,
-    caloriesPerHour: 650,
-    equipment: ['축구화', '정강이 보호대', '유니폼'],
-    description:
-      '팀워크와 체력을 함께 기르는 대표적인 단체 구기 종목입니다. 동호회 활동이 활발합니다.',
-  },
-  {
-    id: 'cycling',
-    name: '사이클링',
-    category: '아웃도어',
-    indoorOutdoor: '실외',
-    difficulty: 2,
-    caloriesPerHour: 500,
-    equipment: ['자전거', '헬멧', '장갑'],
-    description:
-      '야외를 달리며 즐기는 유산소 운동입니다. 하체 근력과 지구력 향상에 좋고 이동 수단으로도 활용됩니다.',
+    id: 'budget',
+    text: '장비·비용 부담은 어느 정도까지?',
+    options: [
+      { label: '최소한으로', value: 'low' },
+      { label: '적당히', value: 'mid' },
+      { label: '상관없어요', value: 'high' },
+    ],
   },
 ]
 
-// 카테고리 목록(필터용)
-export const categories = ['전체', ...new Set(sports.map((s) => s.category))]
+// 답변(answers: {place, social, intensity, difficulty, budget})을 받아
+// 각 종목과의 적합도 점수를 매기고 상위 N개를 반환한다.
+export function recommend(sports, answers, topN = 3) {
+  const budgetRank = { low: 1, mid: 2, high: 3 }
+
+  const scored = sports.map((s) => {
+    const t = s.traits
+    let score = 0
+
+    // 장소: 일치 +2, both면 +1
+    if (answers.place === 'both' || t.place === 'both') score += 1
+    if (t.place === answers.place) score += 2
+
+    // 함께/혼자: 일치 +2, both면 +1
+    if (answers.social === 'both' || t.social === 'both') score += 1
+    if (t.social === answers.social) score += 2
+
+    // 강도: 가까울수록 높은 점수 (차이 0~4 → 3~ -1)
+    score += 3 - Math.abs(t.intensity - answers.intensity)
+
+    // 난이도: 가까울수록 높은 점수
+    score += 3 - Math.abs(t.difficulty - answers.difficulty)
+
+    // 예산: 사용자가 감당 가능한 범위 이내면 +2, 넘으면 감점
+    const diff = budgetRank[t.budget] - budgetRank[answers.budget]
+    score += diff <= 0 ? 2 : -diff
+
+    return { ...s, score }
+  })
+
+  return scored.sort((a, b) => b.score - a.score).slice(0, topN)
+}
