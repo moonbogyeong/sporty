@@ -25,4 +25,15 @@ export async function fetchSport(id) {
   return res.json()
 }
 
+// 체험(시설/강습) 목록. 백엔드 없으면 로컬 샘플 사용.
+export async function fetchPlaces() {
+  if (!API_URL) {
+    const { places } = await import('./data/places.js')
+    return places
+  }
+  const res = await fetch(`${API_URL}/places`)
+  if (!res.ok) throw new Error('체험 정보를 불러오지 못했습니다.')
+  return res.json()
+}
+
 export const usingBackend = Boolean(API_URL)

@@ -20,6 +20,7 @@ Globals:
     Environment:
       Variables:
         TABLE_NAME: !Ref SportsTable
+        PLACES_TABLE: !Ref PlacesTable
 
 Resources:
   # 1) DynamoDB 테이블 - 종목(Sport) 데이터 저장
@@ -35,6 +36,19 @@ Resources:
         - AttributeName: id
           KeyType: HASH
 
+  # 1-2) DynamoDB 테이블 - 체험(시설/강습) 데이터 저장
+  PlacesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SportyPlaces
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
   # 2) Lambda 함수 - 종목 목록/상세 조회
   SportsFunction:
     Type: AWS::Serverless::Function
@@ -43,9 +57,11 @@ Resources:
       Handler: index.handler
       CodeUri: src/
       Policies:
-        # 이 Lambda가 위 DynamoDB 테이블을 읽을 수 있도록 권한 부여
+        # 이 Lambda가 두 DynamoDB 테이블을 읽을 수 있도록 권한 부여
         - DynamoDBReadPolicy:
             TableName: !Ref SportsTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref PlacesTable
       Events:
         ListSports:
           Type: Api
@@ -58,6 +74,12 @@ Resources:
           Properties:
             RestApiId: !Ref SportyApi
             Path: /sports/{id}
+            Method: GET
+        ListPlaces:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SportyApi
+            Path: /places
             Method: GET
 
   # 3) API Gateway - execute-api 주소 생성 + CORS 허용(브라우저에서 호출 가능)
