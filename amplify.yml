@@ -1,0 +1,20 @@
+# AWS Amplify Hosting 빌드 설정 (저장소 최상위)
+# 화면 코드는 app/ 폴더 안에 있으므로, app 으로 이동해 빌드하고
+# 결과물(app/dist)을 배포합니다. 모노레포 루트 설정 없이도 동작합니다.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - cd app
+        - npm ci
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: app/dist
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - app/node_modules/**/*
