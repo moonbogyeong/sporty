@@ -1,0 +1,10 @@
+{
+  "name": "sporty-backend",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "SPORTY Lambda - API Gateway + DynamoDB",
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.670.0",
+    "@aws-sdk/lib-dynamodb": "^3.670.0"
+  }
+}

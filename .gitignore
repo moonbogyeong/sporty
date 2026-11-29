@@ -1,0 +1,19 @@
+# 의존성
+node_modules/
+**/node_modules/
+
+# 빌드 결과
+dist/
+**/dist/
+.aws-sam/
+**/.aws-sam/
+
+# 환경 변수(비밀값) - 절대 올리지 않음
+.env
+**/.env
+.env.*
+**/.env.*
+
+# 기타
+.DS_Store
+*.local

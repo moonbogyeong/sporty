@@ -1,0 +1,79 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SPORTY 백엔드 - API Gateway + Lambda + DynamoDB
+  실습 권장 구성(요청 받기 / 서버 처리 / 데이터 저장)을 그대로 따릅니다.
+
+# ---------------------------------------------------------------------------
+# 이 템플릿은 SAM(Serverless Application Model)입니다.
+# 명령 한 번(sam deploy)으로 아래 3가지를 한꺼번에 만들어 줍니다.
+#   1. DynamoDB 테이블 (종목 데이터 저장)
+#   2. Lambda 함수      (요청을 받아 DynamoDB를 조회)
+#   3. API Gateway      (execute-api 주소 생성)
+# ---------------------------------------------------------------------------
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    MemorySize: 128
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref SportsTable
+
+Resources:
+  # 1) DynamoDB 테이블 - 종목(Sport) 데이터 저장
+  SportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SportySports
+      BillingMode: PAY_PER_REQUEST   # 쓴 만큼만 과금(요금폭탄 방지)
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  # 2) Lambda 함수 - 종목 목록/상세 조회
+  SportsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SportySportsApi
+      Handler: index.handler
+      CodeUri: src/
+      Policies:
+        # 이 Lambda가 위 DynamoDB 테이블을 읽을 수 있도록 권한 부여
+        - DynamoDBReadPolicy:
+            TableName: !Ref SportsTable
+      Events:
+        ListSports:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SportyApi
+            Path: /sports
+            Method: GET
+        GetSport:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SportyApi
+            Path: /sports/{id}
+            Method: GET
+
+  # 3) API Gateway - execute-api 주소 생성 + CORS 허용(브라우저에서 호출 가능)
+  SportyApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+        AllowOrigin: "'*'"
+
+Outputs:
+  ApiUrl:
+    Description: "SPORTY API 주소 (이 값을 프런트엔드 .env 의 VITE_API_URL 에 넣으세요)"
+    Value: !Sub "https://${SportyApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
+  TableName:
+    Description: "DynamoDB 테이블 이름"
+    Value: !Ref SportsTable
