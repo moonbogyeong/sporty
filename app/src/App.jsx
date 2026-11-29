@@ -56,10 +56,44 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="header">
-        <h1 className="logo">SPORTY</h1>
-        <p className="tagline">나에게 맞는 스포츠를 발견하고, 바로 시작하세요</p>
+      {/* 상단 네비게이션 */}
+      <nav className="topbar">
+        <span className="brand">SPORTY</span>
+        <span className="brand-tag">DISCOVER · FIND · EXPERIENCE</span>
+      </nav>
+
+      {/* 히어로 섹션 (기획안 톤) */}
+      <header className="hero">
+        <div className="hero-text">
+          <p className="hero-eyebrow">DISCOVER · FIND MY SPORT · EXPERIENCE</p>
+          <h1 className="hero-title">
+            운동을 찾는 시간은 줄이고,<br />
+            <span className="hl">나에게 맞는 스포츠</span>를.
+          </h1>
+          <p className="hero-sub">
+            무엇을 해야 할지 막막하다면, SPORTY와 함께 나에게 맞는 운동을 발견해 보세요.
+          </p>
+        </div>
+        <div className="hero-logo" aria-hidden="true">S</div>
       </header>
+
+      {/* 4단계 소개 */}
+      <section className="steps">
+        {[
+          ['01', 'DISCOVER', '다양한 종목 발견'],
+          ['02', 'FIND MY SPORT', '성향·조건 맞춤 추천'],
+          ['03', 'EXPERIENCE', '시설·강습·체험 탐색'],
+          ['04', 'CONNECT', '공식 예약 페이지 연결'],
+        ].map(([no, title, desc]) => (
+          <div className="step" key={no}>
+            <span className="step-no">{no}</span>
+            <strong className="step-title">{title}</strong>
+            <span className="step-desc">{desc}</span>
+          </div>
+        ))}
+      </section>
+
+      <h2 className="section-heading">새로운 스포츠 발견</h2>
 
       {error && <p className="empty" role="alert">{error}</p>}
 
