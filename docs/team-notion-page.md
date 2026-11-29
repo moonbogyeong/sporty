@@ -54,9 +54,12 @@
 | 필요한 기능 | 사용할 AWS 서비스 | 현재 플랜 지원 확인 | 사용량·잔여 크레딧 확인 방법 |
 | --- | --- | --- | --- |
 | 화면 제공 | AWS Amplify Hosting (정적 사이트) | Free Tier 한도 내 지원 | AWS Billing 콘솔 / Amplify 사용량 |
-| 서버 처리 | 이번 주 사용 안 함 (종목 데이터는 프런트엔드 내 JSON으로 제공) | - | - |
-| 데이터 저장 | 이번 주 사용 안 함 (저장 데이터 없음, 2주차에 DynamoDB 예정) | - | - |
-| 추가 기능 | 이번 주 없음 | - | - |
+| 요청 받기 | Amazon API Gateway (REST) | 배포 완료 | 콘솔 API Gateway |
+| 서버 처리 | AWS Lambda (Node.js) | 배포 완료 | 콘솔 Lambda / CloudWatch |
+| 데이터 저장 | Amazon DynamoDB (SportySports) | 배포 완료 (종목 8건) | 콘솔 DynamoDB |
+
+- 백엔드 API 주소(execute-api): `https://ohvtrklas1.execute-api.ap-southeast-2.amazonaws.com/prod`
+- 종목 목록 엔드포인트: `.../prod/sports`  ·  상세: `.../prod/sports/{id}`
 - 현재 플랜 / 남은 크레딧 / 만료일: (작성 필요 — AWS 콘솔 Billing에서 확인)
 - 확인하지 못한 조건: 정확한 월별 사용량 한도는 https://aws.amazon.com/amplify/pricing/ 에서 재확인 필요
 - 교수에게 필요한 도움: 공동 개발 및 작업 합치기
