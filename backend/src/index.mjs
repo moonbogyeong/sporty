@@ -49,7 +49,12 @@ export const handler = async (event) => {
       if (method === 'POST') {
         let raw = event.body || '{}'
         if (event.isBase64Encoded) raw = Buffer.from(raw, 'base64').toString('utf-8')
-        const body = JSON.parse(raw)
+        let body
+        try {
+          body = JSON.parse(raw)
+        } catch {
+          return fail(400, `잘못된 요청 형식입니다. raw=${raw.slice(0, 120)}`)
+        }
         if (!body.sk) return fail(400, 'sk가 필요합니다.')
         const item = {
           userId,
