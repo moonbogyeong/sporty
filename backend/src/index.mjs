@@ -89,6 +89,7 @@ export const handler = async (event) => {
     return ok(items)
   } catch (err) {
     console.error(err)
-    return fail(500, '서버 오류가 발생했습니다.')
+    // 디버그: 원인 파악을 위해 에러 메시지를 임시로 반환 (원인 확인 후 되돌림)
+    return fail(500, `오류: ${err.name} - ${err.message}`)
   }
 }
