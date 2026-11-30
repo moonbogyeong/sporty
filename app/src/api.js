@@ -4,7 +4,10 @@
 
 import { sports as localSports } from './data/sports.js'
 
-const API_URL = import.meta.env.VITE_API_URL
+// 환경변수가 있으면 그걸 쓰고, 없으면 배포된 우리 조 API 주소를 기본값으로 사용
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  'https://ohvtrklas1.execute-api.ap-southeast-2.amazonaws.com/prod'
 export const usingBackend = Boolean(API_URL)
 
 // 기기별 익명 사용자 ID (로그인 없이 "내 저장"을 구분하기 위함)
