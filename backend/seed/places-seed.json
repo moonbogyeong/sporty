@@ -1,8 +1,10 @@
 [
-  { "id": "1", "name": "시티 스포츠센터 수영 강습", "kind": "공공시설", "type": "강습", "sport": "수영", "area": "서울 성북구", "price": "월 45,000원", "desc": "초급반 · 평일 저녁 예시", "emoji": "🏊" },
-  { "id": "2", "name": "클라임 스튜디오 원데이", "kind": "민간시설", "type": "원데이 클래스", "sport": "클라이밍", "area": "서울 성북구", "price": "1회 25,000원", "desc": "입문자 체험 · 장비 대여 예시", "emoji": "🧗" },
-  { "id": "3", "name": "구민 테니스장", "kind": "공공시설", "type": "강습", "sport": "테니스", "area": "서울 노원구", "price": "강습료 별도", "desc": "초급 레슨 · 예약 문의 예시", "emoji": "🎾" },
-  { "id": "4", "name": "밸런스 필라테스", "kind": "민간시설", "type": "강습", "sport": "필라테스", "area": "서울 종로구", "price": "1회 30,000원", "desc": "소그룹 클래스 예시", "emoji": "🧘" },
-  { "id": "5", "name": "한강 패들보드 체험", "kind": "민간시설", "type": "원데이 클래스", "sport": "패들보드", "area": "서울 광진구", "price": "1회 40,000원", "desc": "주말 체험 프로그램 예시", "emoji": "🏄" },
-  { "id": "6", "name": "청소년수련관 다목적체육실", "kind": "공공시설", "type": "강습", "sport": "배드민턴", "area": "서울 성북구", "price": "프로그램별 상이", "desc": "공공 프로그램 정보 예시", "emoji": "🏸" }
+  { "id": "1", "name": "국민체육센터 수영장", "kind": "공공시설", "type": "강습", "sport": "수영", "operator": "지자체·국민체육진흥공단", "area": "전국 (지자체별 운영)", "price": "지자체별 상이 (공식 확인)", "desc": "전국 지자체가 운영하는 국민체육센터의 수영 강습·자유수영", "link": "https://www.data.go.kr/data/15021148/standard.do", "emoji": "🏊" },
+  { "id": "2", "name": "청소년수련관 다목적체육관", "kind": "공공시설", "type": "강습", "sport": "배드민턴", "operator": "지자체·여성가족부 소관", "area": "전국 (시·군·구별 운영)", "price": "프로그램별 상이 (공식 확인)", "desc": "청소년수련관의 배드민턴·탁구 등 생활체육 프로그램", "link": "https://www.youth.go.kr", "emoji": "🏸" },
+  { "id": "3", "name": "구립 테니스장", "kind": "공공시설", "type": "강습", "sport": "테니스", "operator": "지자체 시설관리공단", "area": "전국 (구·시립)", "price": "코트 대관료 + 강습료 별도 (공식 확인)", "desc": "지자체가 운영하는 공공 테니스 코트 및 초급 레슨", "link": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=테니스장", "emoji": "🎾" },
+  { "id": "4", "name": "국민체육센터 피트니스·필라테스", "kind": "공공시설", "type": "강습", "sport": "필라테스", "operator": "지자체·국민체육진흥공단", "area": "전국 (지자체별 운영)", "price": "회원제·프로그램별 (공식 확인)", "desc": "공공 국민체육센터의 헬스·필라테스·GX 프로그램", "link": "https://www.kspo.or.kr", "emoji": "🧘" },
+  { "id": "5", "name": "공공 생활체육 클라이밍장", "kind": "공공시설", "type": "원데이 클래스", "sport": "클라이밍", "operator": "지자체 생활SOC", "area": "전국 (일부 지자체)", "price": "입장료·강습료 별도 (공식 확인)", "desc": "생활SOC로 조성된 공공 인공암벽장의 입문 체험", "link": "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=인공암벽", "emoji": "🧗" },
+  { "id": "6", "name": "구민체육센터 다목적실 (요가·GX)", "kind": "공공시설", "type": "강습", "sport": "요가", "operator": "지자체 시설관리공단", "area": "전국 (구·시립)", "price": "분기 등록제 (공식 확인)", "desc": "구민체육센터의 요가·필라테스 등 생활체육 강습", "link": "https://www.data.go.kr/data/15021148/standard.do", "emoji": "🧘" },
+  { "id": "7", "name": "국민체육센터 실내빙상장", "kind": "공공시설", "type": "강습", "sport": "스케이트", "operator": "지자체·국민체육진흥공단", "area": "전국 (일부 지자체)", "price": "입장료·대여료 별도 (공식 확인)", "desc": "공공 실내빙상장의 자유 스케이팅 및 강습", "link": "https://www.kspo.or.kr", "emoji": "⛸️" },
+  { "id": "8", "name": "공공 체육관 농구·배구 대관", "kind": "공공시설", "type": "대관", "sport": "농구", "operator": "지자체 시설관리공단", "area": "전국 (구·시립)", "price": "대관료 (공식 확인)", "desc": "국민체육센터·구민체육관의 구기 종목 대관", "link": "https://www.data.go.kr/data/15021148/standard.do", "emoji": "🏀" }
 ]

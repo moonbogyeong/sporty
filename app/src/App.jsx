@@ -100,6 +100,17 @@ export default function App() {
   const profile = profileKey ? profiles[profileKey] : null
   const savedPlaces = places.filter((p) => saved.includes(p.id))
 
+  // 추천 종목 이름들과 연결되는 공공시설 (종목명 부분일치로 매칭)
+  const recommendedPlaces = useMemo(() => {
+    if (!profile) return []
+    const names = profile.sports.map(([, name]) => name)
+    const matched = places.filter((p) =>
+      names.some((n) => n.includes(p.sport) || p.sport.includes(n))
+    )
+    // 매칭된 게 없으면 공공시설 상위 3개라도 보여줌
+    return (matched.length ? matched : places).slice(0, 3)
+  }, [profile, places])
+
   return (
     <div className="phone">
       <header>
@@ -190,9 +201,31 @@ export default function App() {
                 </div>
               ))}
             </div>
+
+            {/* 추천 종목을 실제로 해볼 수 있는 공공 체육시설 */}
+            <div className="section-head"><h2>이 종목, 공공시설에서 시작하세요</h2><span>국가·지자체 운영</span></div>
+            {recommendedPlaces.length ? (
+              <div className="sport-list">
+                {recommendedPlaces.map((p) => (
+                  <div className="recommend" key={p.id}>
+                    <div className="emoji">{p.emoji}</div>
+                    <div>
+                      <strong>{p.name}</strong>
+                      <small>{p.operator} · {p.sport}</small>
+                    </div>
+                    <a className="link-btn" style={{ marginLeft: 'auto', textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 ↗</a>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="panel saved-empty">
+                추천 종목과 연결된 공공시설을 준비 중이에요.<br />체험 찾기에서 전체 공공시설을 둘러보세요.
+              </div>
+            )}
+
             <div className="promo">
-              <div><strong>이제 직접 경험해 볼까요?</strong><p>주변 시설과 클래스를 찾아보세요.</p></div>
-              <button className="secondary" onClick={() => setPage('experience')}>찾아보기</button>
+              <div><strong>더 많은 공공 체육시설을 볼까요?</strong><p>전국 국민체육센터·청소년수련관을 둘러보세요.</p></div>
+              <button className="secondary" onClick={() => setPage('experience')}>전체 보기</button>
             </div>
             <button className="secondary" style={{ width: '100%', marginTop: 12 }} onClick={() => startQuiz(true)}>진단 다시 하기</button>
           </section>
@@ -202,35 +235,39 @@ export default function App() {
         {page === 'experience' && (
           <section className="page active">
             <div className="eyebrow">EXPERIENCE</div>
-            <h1>내 주변에서<br />직접 경험하기</h1>
-            <p>민간·공공 체육시설, 강습, 원데이 클래스를 한곳에서 탐색해 보세요.</p>
-            <input className="search" placeholder="종목, 시설명 또는 지역 검색" value={term} onChange={(e) => setTerm(e.target.value)} />
+            <h1>국가·지자체가 운영하는<br />공공 체육시설</h1>
+            <p>국민체육센터, 청소년수련관, 구민체육센터 등 전국 공공 체육시설을 종목별로 탐색해 보세요.</p>
+            <input className="search" placeholder="종목 또는 시설명 검색 (예: 수영, 청소년수련관)" value={term} onChange={(e) => setTerm(e.target.value)} />
             <div className="filters">
               {FILTERS.map((f) => (
                 <button key={f} className={`filter ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>{f}</button>
               ))}
             </div>
             <div className="row" style={{ margin: '4px 0 12px' }}>
-              <b style={{ fontSize: 12 }}>추천 체험 정보</b><span className="pill">예시 데이터</span>
+              <b style={{ fontSize: 12 }}>공공 체육시설</b><span className="pill">공식 정보 연결</span>
             </div>
             {visiblePlaces.length ? (
               visiblePlaces.map((p) => (
                 <div className="place" key={p.id}>
                   <div className="place-top">
-                    <div><strong>{p.emoji} {p.name}</strong><p>{p.area} · {p.sport}</p></div>
+                    <div><strong>{p.emoji} {p.name}</strong><p>{p.operator || p.area} · {p.sport}</p></div>
                     <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>{saved.includes(p.id) ? '♥ 저장됨' : '♡ 저장'}</button>
                   </div>
-                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>입문 가능 여부 확인 필요</span></div>
+                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>{p.area}</span></div>
                   <div className="place-actions">
                     <div><div className="price">{p.price}</div><p>{p.desc}</p></div>
-                    <button className="link-btn" onClick={() => showToast('샘플 화면입니다. 실제 예약 기능은 연결되지 않았어요.')}>정보 보기 ↗</button>
+                    {p.link ? (
+                      <a className="link-btn" style={{ textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 정보 ↗</a>
+                    ) : (
+                      <button className="link-btn" onClick={() => showToast('공식 페이지 정보를 준비 중이에요.')}>정보 보기 ↗</button>
+                    )}
                   </div>
                 </div>
               ))
             ) : (
-              <div className="panel saved-empty">검색 결과가 없어요.<br />다른 종목이나 지역으로 검색해 보세요.</div>
+              <div className="panel saved-empty">검색 결과가 없어요.<br />다른 종목으로 검색해 보세요.</div>
             )}
-            <p className="note">표시된 시설명·가격·지역은 화면 흐름을 보여주기 위한 샘플입니다. 실제 입점 시설이나 예약 가능 정보가 아닙니다. 공공시설은 공식 홈페이지·예약 페이지 연결을 우선하는 구조입니다.</p>
+            <p className="note">전국 공공 체육시설(국민체육센터·청소년수련관·구민체육센터 등)의 유형별 안내입니다. 구체적인 지점·운영시간·요금·예약은 공공데이터포털(data.go.kr) 및 각 지자체 공식 페이지에서 확인하세요. 종목·운영 여부는 시설마다 다를 수 있습니다.</p>
           </section>
         )}
 
