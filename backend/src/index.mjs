@@ -47,9 +47,16 @@ export const handler = async (event) => {
         return ok(res.Items || [])
       }
       if (method === 'POST') {
-        const body = JSON.parse(event.body || '{}')
+        let raw = event.body || '{}'
+        if (event.isBase64Encoded) raw = Buffer.from(raw, 'base64').toString('utf-8')
+        const body = JSON.parse(raw)
         if (!body.sk) return fail(400, 'sk가 필요합니다.')
-        const item = { userId, sk: body.sk, data: body.data ?? {}, savedAt: new Date().toISOString() }
+        const item = {
+          userId,
+          sk: String(body.sk),
+          payload: body.data ?? {},   // 'data'는 DynamoDB 예약어 회피 위해 payload로 저장
+          savedAt: new Date().toISOString(),
+        }
         await ddb.send(new PutCommand({ TableName: SAVES_TABLE, Item: item }))
         return ok(item)
       }

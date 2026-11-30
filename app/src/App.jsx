@@ -31,7 +31,7 @@ export default function App() {
     fetchSaves()
       .then((items) => {
         const profileItem = items.find((x) => x.sk === 'profile')
-        if (profileItem) setProfileKey(profileItem.data?.key || null)
+        if (profileItem) setProfileKey((profileItem.payload || profileItem.data)?.key || null)
         setSaved(items.filter((x) => x.sk.startsWith('place#')).map((x) => x.sk.slice('place#'.length)))
       })
       .catch(() => {})
