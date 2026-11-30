@@ -53,7 +53,7 @@ export const handler = async (event) => {
         try {
           body = JSON.parse(raw)
         } catch {
-          return fail(400, `잘못된 요청 형식입니다. raw=${raw.slice(0, 120)}`)
+          return fail(400, '잘못된 요청 형식입니다. (JSON 아님)')
         }
         if (!body.sk) return fail(400, 'sk가 필요합니다.')
         const item = {
@@ -94,7 +94,6 @@ export const handler = async (event) => {
     return ok(items)
   } catch (err) {
     console.error(err)
-    // 디버그: 원인 파악을 위해 에러 메시지를 임시로 반환 (원인 확인 후 되돌림)
-    return fail(500, `오류: ${err.name} - ${err.message}`)
+    return fail(500, '서버 오류가 발생했습니다.')
   }
 }
