@@ -8,7 +8,9 @@ const SPORT_CATEGORIES = [
   { icon: '🧗', name: '아웃도어', sub: '클라이밍 · 등산 · 러닝' },
   { icon: '🏋️', name: '피트니스', sub: '헬스 · 필라테스 · 요가' },
 ]
-const FILTERS = ['전체', '공공시설', '민간시설', '원데이 클래스', '강습']
+const FILTERS = ['전체', '강습', '원데이 클래스', '대관']
+// 사용자가 직접 고르는 지역 (GPS 자동 감지 안 함 → 위치 자동 노출 없음)
+const REGIONS = ['지역 선택', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
 
 export default function App() {
   const [page, setPage] = useState('home')
@@ -21,6 +23,7 @@ export default function App() {
 
   // 체험 검색/필터/저장
   const [filter, setFilter] = useState('전체')
+  const [region, setRegion] = useState('지역 선택') // 사용자가 직접 선택
   const [term, setTerm] = useState('')
   const [saved, setSaved] = useState([]) // 저장된 체험 id 목록
   const [toast, setToast] = useState('')
@@ -74,9 +77,12 @@ export default function App() {
     return places.filter(
       (p) =>
         (filter === '전체' || p.kind === filter || p.type === filter) &&
-        [p.name, p.sport, p.area, p.kind, p.type].join(' ').toLowerCase().includes(t)
+        [p.name, p.sport, p.kind, p.type].join(' ').toLowerCase().includes(t)
     )
   }, [places, filter, term])
+
+  // 선택한 지역명을 시설 표시에 반영 (데이터는 전국 공통 유형, 지역은 사용자가 선택)
+  const regionLabel = region === '지역 선택' ? '전국 (지역을 선택하세요)' : `${region} 지역`
 
   function savePlace(id) {
     const place = places.find((p) => p.id === id)
@@ -236,7 +242,10 @@ export default function App() {
           <section className="page active">
             <div className="eyebrow">EXPERIENCE</div>
             <h1>국가·지자체가 운영하는<br />공공 체육시설</h1>
-            <p>국민체육센터, 청소년수련관, 구민체육센터 등 전국 공공 체육시설을 종목별로 탐색해 보세요.</p>
+            <p>지역을 선택하면 해당 지역에서 이용할 수 있는 공공 체육시설을 종목별로 안내해요. 위치는 자동으로 수집하지 않아요.</p>
+            <select className="search" value={region} onChange={(e) => setRegion(e.target.value)} style={{ appearance: 'auto' }}>
+              {REGIONS.map((r) => <option key={r} value={r}>{r === '지역 선택' ? '📍 지역 선택 (예: 서울)' : r}</option>)}
+            </select>
             <input className="search" placeholder="종목 또는 시설명 검색 (예: 수영, 청소년수련관)" value={term} onChange={(e) => setTerm(e.target.value)} />
             <div className="filters">
               {FILTERS.map((f) => (
@@ -250,10 +259,10 @@ export default function App() {
               visiblePlaces.map((p) => (
                 <div className="place" key={p.id}>
                   <div className="place-top">
-                    <div><strong>{p.emoji} {p.name}</strong><p>{p.operator || p.area} · {p.sport}</p></div>
+                    <div><strong>{p.emoji} {p.name}</strong><p>{p.operator} · {p.sport}</p></div>
                     <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>{saved.includes(p.id) ? '♥ 저장됨' : '♡ 저장'}</button>
                   </div>
-                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>{p.area}</span></div>
+                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>{regionLabel}</span></div>
                   <div className="place-actions">
                     <div><div className="price">{p.price}</div><p>{p.desc}</p></div>
                     {p.link ? (
