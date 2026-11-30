@@ -1,57 +1,87 @@
 // SPORTY Lambda 함수
-// API Gateway로 들어온 요청을 받아 DynamoDB에서 데이터를 조회합니다.
-//   GET /sports        -> 전체 종목 목록
-//   GET /sports/{id}   -> 특정 종목 상세
-//   GET /places        -> 체험(시설/강습) 목록
+// API Gateway로 들어온 요청을 받아 DynamoDB를 읽고 씁니다.
+//   GET    /sports            -> 전체 종목 목록
+//   GET    /sports/{id}       -> 특정 종목 상세
+//   GET    /places            -> 체험(시설/강습) 목록
+//   GET    /saves/{userId}    -> 사용자의 저장 목록(진단 결과 + 관심 체험)
+//   POST   /saves/{userId}    -> 저장 추가/갱신  (body: {sk, data})
+//   DELETE /saves/{userId}/{sk} -> 저장 삭제
 
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb'
-import { DynamoDBDocumentClient, ScanCommand, GetCommand } from '@aws-sdk/lib-dynamodb'
+import {
+  DynamoDBDocumentClient, ScanCommand, GetCommand,
+  QueryCommand, PutCommand, DeleteCommand,
+} from '@aws-sdk/lib-dynamodb'
 
-const client = new DynamoDBClient({})
-const ddb = DynamoDBDocumentClient.from(client)
+const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}))
 const TABLE_NAME = process.env.TABLE_NAME
 const PLACES_TABLE = process.env.PLACES_TABLE
+const SAVES_TABLE = process.env.SAVES_TABLE
 
 const headers = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 }
+const ok = (body) => ({ statusCode: 200, headers, body: JSON.stringify(body) })
+const fail = (code, msg) => ({ statusCode: code, headers, body: JSON.stringify({ message: msg }) })
 
 export const handler = async (event) => {
   try {
     const path = event.resource || event.path || ''
-    const id = event.pathParameters?.id
+    const method = event.httpMethod || 'GET'
+    const p = event.pathParameters || {}
 
-    // GET /places - 체험 목록
+    // ---- 저장(saves) ----
+    if (path.startsWith('/saves')) {
+      const userId = decodeURIComponent(p.userId || '')
+      if (!userId) return fail(400, 'userId가 필요합니다.')
+
+      if (method === 'GET') {
+        const res = await ddb.send(new QueryCommand({
+          TableName: SAVES_TABLE,
+          KeyConditionExpression: 'userId = :u',
+          ExpressionAttributeValues: { ':u': userId },
+        }))
+        return ok(res.Items || [])
+      }
+      if (method === 'POST') {
+        const body = JSON.parse(event.body || '{}')
+        if (!body.sk) return fail(400, 'sk가 필요합니다.')
+        const item = { userId, sk: body.sk, data: body.data ?? {}, savedAt: new Date().toISOString() }
+        await ddb.send(new PutCommand({ TableName: SAVES_TABLE, Item: item }))
+        return ok(item)
+      }
+      if (method === 'DELETE') {
+        const sk = decodeURIComponent(p.sk || '')
+        if (!sk) return fail(400, 'sk가 필요합니다.')
+        await ddb.send(new DeleteCommand({ TableName: SAVES_TABLE, Key: { userId, sk } }))
+        return ok({ deleted: sk })
+      }
+      return fail(405, '허용되지 않은 메서드입니다.')
+    }
+
+    // ---- 체험 목록 ----
     if (path.startsWith('/places')) {
       const res = await ddb.send(new ScanCommand({ TableName: PLACES_TABLE }))
       const items = (res.Items || []).sort((a, b) => a.id.localeCompare(b.id))
-      return { statusCode: 200, headers, body: JSON.stringify(items) }
+      return ok(items)
     }
 
-    // GET /sports/{id} - 종목 상세
-    if (id) {
-      const res = await ddb.send(
-        new GetCommand({ TableName: TABLE_NAME, Key: { id } })
-      )
-      if (!res.Item) {
-        return { statusCode: 404, headers, body: JSON.stringify({ message: '종목을 찾을 수 없습니다.' }) }
-      }
-      return { statusCode: 200, headers, body: JSON.stringify(res.Item) }
+    // ---- 종목 상세 ----
+    if (p.id) {
+      const res = await ddb.send(new GetCommand({ TableName: TABLE_NAME, Key: { id: p.id } }))
+      if (!res.Item) return fail(404, '종목을 찾을 수 없습니다.')
+      return ok(res.Item)
     }
 
-    // GET /sports - 종목 전체 목록
+    // ---- 종목 목록 ----
     const res = await ddb.send(new ScanCommand({ TableName: TABLE_NAME }))
     const items = (res.Items || []).sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-    return { statusCode: 200, headers, body: JSON.stringify(items) }
+    return ok(items)
   } catch (err) {
     console.error(err)
-    return {
-      statusCode: 500,
-      headers,
-      body: JSON.stringify({ message: '서버 오류가 발생했습니다.' }),
-    }
+    return fail(500, '서버 오류가 발생했습니다.')
   }
 }

@@ -21,6 +21,7 @@ Globals:
       Variables:
         TABLE_NAME: !Ref SportsTable
         PLACES_TABLE: !Ref PlacesTable
+        SAVES_TABLE: !Ref SavesTable
 
 Resources:
   # 1) DynamoDB 테이블 - 종목(Sport) 데이터 저장
@@ -49,6 +50,24 @@ Resources:
         - AttributeName: id
           KeyType: HASH
 
+  # 1-3) DynamoDB 테이블 - 사용자 저장(진단결과/관심체험) 쓰기
+  # userId(기기별 ID)로 묶고, sk로 항목 구분: "profile" 또는 "place#<id>"
+  SavesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SportySaves
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: sk
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: sk
+          KeyType: RANGE
+
   # 2) Lambda 함수 - 종목 목록/상세 조회
   SportsFunction:
     Type: AWS::Serverless::Function
@@ -57,11 +76,13 @@ Resources:
       Handler: index.handler
       CodeUri: src/
       Policies:
-        # 이 Lambda가 두 DynamoDB 테이블을 읽을 수 있도록 권한 부여
+        # 종목·체험 테이블은 읽기, 저장 테이블은 읽기+쓰기 권한
         - DynamoDBReadPolicy:
             TableName: !Ref SportsTable
         - DynamoDBReadPolicy:
             TableName: !Ref PlacesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SavesTable
       Events:
         ListSports:
           Type: Api
@@ -81,6 +102,24 @@ Resources:
             RestApiId: !Ref SportyApi
             Path: /places
             Method: GET
+        GetSaves:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SportyApi
+            Path: /saves/{userId}
+            Method: GET
+        PutSave:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SportyApi
+            Path: /saves/{userId}
+            Method: POST
+        DeleteSave:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SportyApi
+            Path: /saves/{userId}/{sk}
+            Method: DELETE
 
   # 3) API Gateway - execute-api 주소 생성 + CORS 허용(브라우저에서 호출 가능)
   SportyApi:
@@ -88,7 +127,7 @@ Resources:
     Properties:
       StageName: prod
       Cors:
-        AllowMethods: "'GET,OPTIONS'"
+        AllowMethods: "'GET,POST,DELETE,OPTIONS'"
         AllowHeaders: "'Content-Type'"
         AllowOrigin: "'*'"
 

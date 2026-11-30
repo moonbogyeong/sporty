@@ -1,31 +1,31 @@
 // SPORTY 데이터 접근 계층
-// VITE_API_URL(.env)이 설정돼 있으면 API Gateway → Lambda → DynamoDB에서 가져오고,
-// 없으면(로컬 개발·배포 전) 코드 안의 샘플 데이터를 사용합니다.
+// VITE_API_URL(.env)이 설정돼 있으면 API Gateway → Lambda → DynamoDB를 쓰고,
+// 없으면(로컬 개발·배포 전) 코드 안의 샘플 데이터 + localStorage를 사용합니다.
 
 import { sports as localSports } from './data/sports.js'
 
 const API_URL = import.meta.env.VITE_API_URL
+export const usingBackend = Boolean(API_URL)
 
-export async function fetchSports() {
-  if (!API_URL) {
-    // 백엔드 미연결 상태: 로컬 데이터로 화면이 동작하도록 함
-    return localSports
+// 기기별 익명 사용자 ID (로그인 없이 "내 저장"을 구분하기 위함)
+export function getUserId() {
+  let id = localStorage.getItem('sportyUserId')
+  if (!id) {
+    id = 'u-' + Math.random().toString(36).slice(2) + Date.now().toString(36)
+    localStorage.setItem('sportyUserId', id)
   }
+  return id
+}
+
+// ---- 종목 ----
+export async function fetchSports() {
+  if (!API_URL) return localSports
   const res = await fetch(`${API_URL}/sports`)
   if (!res.ok) throw new Error('종목 목록을 불러오지 못했습니다.')
   return res.json()
 }
 
-export async function fetchSport(id) {
-  if (!API_URL) {
-    return localSports.find((s) => s.id === id) || null
-  }
-  const res = await fetch(`${API_URL}/sports/${id}`)
-  if (!res.ok) throw new Error('종목 정보를 불러오지 못했습니다.')
-  return res.json()
-}
-
-// 체험(시설/강습) 목록. 백엔드 없으면 로컬 샘플 사용.
+// ---- 체험 ----
 export async function fetchPlaces() {
   if (!API_URL) {
     const { places } = await import('./data/places.js')
@@ -36,4 +36,47 @@ export async function fetchPlaces() {
   return res.json()
 }
 
-export const usingBackend = Boolean(API_URL)
+// ---- 저장(진단 결과 / 관심 체험) ----
+// 백엔드가 있으면 DynamoDB에, 없으면 localStorage에 저장한다.
+
+export async function fetchSaves() {
+  const userId = getUserId()
+  if (!API_URL) {
+    return JSON.parse(localStorage.getItem('sportySaves') || '[]')
+  }
+  const res = await fetch(`${API_URL}/saves/${encodeURIComponent(userId)}`)
+  if (!res.ok) throw new Error('저장 목록을 불러오지 못했습니다.')
+  return res.json()
+}
+
+// sk: "profile" 또는 "place#<id>", data: 임의 객체
+export async function putSave(sk, data) {
+  const userId = getUserId()
+  if (!API_URL) {
+    const list = JSON.parse(localStorage.getItem('sportySaves') || '[]')
+    const next = [...list.filter((x) => x.sk !== sk), { userId, sk, data, savedAt: new Date().toISOString() }]
+    localStorage.setItem('sportySaves', JSON.stringify(next))
+    return { userId, sk, data }
+  }
+  const res = await fetch(`${API_URL}/saves/${encodeURIComponent(userId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sk, data }),
+  })
+  if (!res.ok) throw new Error('저장하지 못했습니다.')
+  return res.json()
+}
+
+export async function deleteSave(sk) {
+  const userId = getUserId()
+  if (!API_URL) {
+    const list = JSON.parse(localStorage.getItem('sportySaves') || '[]')
+    localStorage.setItem('sportySaves', JSON.stringify(list.filter((x) => x.sk !== sk)))
+    return { deleted: sk }
+  }
+  const res = await fetch(`${API_URL}/saves/${encodeURIComponent(userId)}/${encodeURIComponent(sk)}`, {
+    method: 'DELETE',
+  })
+  if (!res.ok) throw new Error('삭제하지 못했습니다.')
+  return res.json()
+}

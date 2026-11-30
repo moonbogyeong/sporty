@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchPlaces, usingBackend } from './api.js'
+import { fetchPlaces, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
 import { questions, profiles } from './data/quiz.js'
 
 const SPORT_CATEGORIES = [
@@ -17,16 +17,24 @@ export default function App() {
   // 진단 상태
   const [qIndex, setQIndex] = useState(0)
   const [answers, setAnswers] = useState([])
-  const [profileKey, setProfileKey] = useState(() => localStorage.getItem('sportyProfile') || null)
+  const [profileKey, setProfileKey] = useState(null)
 
   // 체험 검색/필터/저장
   const [filter, setFilter] = useState('전체')
   const [term, setTerm] = useState('')
-  const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem('sportySaved') || '[]'))
+  const [saved, setSaved] = useState([]) // 저장된 체험 id 목록
   const [toast, setToast] = useState('')
 
+  // 처음 로드: 체험 목록 + 내 저장(진단결과/관심체험) 불러오기
   useEffect(() => {
     fetchPlaces().then(setPlaces).catch(() => setToast('체험 정보를 불러오지 못했습니다.'))
+    fetchSaves()
+      .then((items) => {
+        const profileItem = items.find((x) => x.sk === 'profile')
+        if (profileItem) setProfileKey(profileItem.data?.key || null)
+        setSaved(items.filter((x) => x.sk.startsWith('place#')).map((x) => x.sk.slice('place#'.length)))
+      })
+      .catch(() => {})
   }, [])
 
   function showToast(msg) {
@@ -50,7 +58,8 @@ export default function App() {
       answers.forEach((a) => (counts[a] += 1))
       const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]
       setProfileKey(top)
-      localStorage.setItem('sportyProfile', top)
+      // 진단 결과를 DynamoDB(또는 로컬)에 저장
+      putSave('profile', { key: top }).catch(() => {})
       setPage('result')
     }
   }
@@ -70,10 +79,15 @@ export default function App() {
   }, [places, filter, term])
 
   function savePlace(id) {
-    if (!saved.includes(id)) {
-      const next = [...saved, id]
-      setSaved(next)
-      localStorage.setItem('sportySaved', JSON.stringify(next))
+    const place = places.find((p) => p.id === id)
+    if (saved.includes(id)) {
+      // 이미 저장됨 → 삭제(토글)
+      setSaved(saved.filter((x) => x !== id))
+      deleteSave(`place#${id}`).catch(() => {})
+      showToast('저장을 해제했어요.')
+    } else {
+      setSaved([...saved, id])
+      putSave(`place#${id}`, place || { id }).catch(() => {})
       showToast('관심 체험에 저장했어요.')
     }
   }
@@ -204,7 +218,7 @@ export default function App() {
                 <div className="place" key={p.id}>
                   <div className="place-top">
                     <div><strong>{p.emoji} {p.name}</strong><p>{p.area} · {p.sport}</p></div>
-                    <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>♡ 저장</button>
+                    <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>{saved.includes(p.id) ? '♥ 저장됨' : '♡ 저장'}</button>
                   </div>
                   <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>입문 가능 여부 확인 필요</span></div>
                   <div className="place-actions">
