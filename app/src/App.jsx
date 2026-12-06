@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchPlaces, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
-import { questions, profiles } from './data/quiz.js'
+import { questions, profiles, conditionQuestions } from './data/quiz.js'
 
 const SPORT_CATEGORIES = [
   { icon: '🏄', name: '수상 스포츠', sub: '서핑 · 패들보드 · 카약' },
@@ -16,10 +16,15 @@ export default function App() {
   const [page, setPage] = useState('home')
   const [places, setPlaces] = useState([])
 
-  // 진단 상태
+  // 진단 상태 (성향 6문항 + 조건 3문항 = 총 9문항)
+  const allQuestions = useMemo(
+    () => [...questions, ...conditionQuestions.map((c) => ({ q: c.q, a: c.a, cond: c.id }))],
+    []
+  )
   const [qIndex, setQIndex] = useState(0)
   const [answers, setAnswers] = useState([])
   const [profileKey, setProfileKey] = useState(null)
+  const [conditions, setConditions] = useState({}) // {place, budget, time}
 
   // 체험 검색/필터/저장
   const [filter, setFilter] = useState('전체')
@@ -55,16 +60,20 @@ export default function App() {
   }
   function nextQuestion() {
     if (!answers[qIndex]) { showToast('답변을 선택해 주세요.'); return }
-    if (qIndex < questions.length - 1) setQIndex(qIndex + 1)
-    else {
-      const counts = { A: 0, B: 0, C: 0, D: 0, E: 0 }
-      answers.forEach((a) => (counts[a] += 1))
-      const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]
-      setProfileKey(top)
-      // 진단 결과를 DynamoDB(또는 로컬)에 저장
-      putSave('profile', { key: top }).catch(() => {})
-      setPage('result')
-    }
+    if (qIndex < allQuestions.length - 1) { setQIndex(qIndex + 1); return }
+
+    // 마지막 문항 → 결과 계산
+    // 1) 성향: 앞 6문항(A~E) 최빈값
+    const counts = { A: 0, B: 0, C: 0, D: 0, E: 0 }
+    answers.slice(0, questions.length).forEach((a) => { if (counts[a] != null) counts[a] += 1 })
+    const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]
+    // 2) 조건: 뒤 3문항을 cond 키로 수집
+    const cond = {}
+    conditionQuestions.forEach((c, i) => { cond[c.id] = answers[questions.length + i] })
+    setProfileKey(top)
+    setConditions(cond)
+    putSave('profile', { key: top, conditions: cond }).catch(() => {})
+    setPage('result')
   }
   function prevQuestion() {
     if (qIndex > 0) setQIndex(qIndex - 1)
@@ -76,13 +85,11 @@ export default function App() {
     const t = term.toLowerCase()
     return places.filter(
       (p) =>
+        (region === '지역 선택' || p.region === region) &&
         (filter === '전체' || p.kind === filter || p.type === filter) &&
-        [p.name, p.sport, p.kind, p.type].join(' ').toLowerCase().includes(t)
+        [p.name, p.sport, p.kind, p.type, p.region].join(' ').toLowerCase().includes(t)
     )
-  }, [places, filter, term])
-
-  // 선택한 지역명을 시설 표시에 반영 (데이터는 전국 공통 유형, 지역은 사용자가 선택)
-  const regionLabel = region === '지역 선택' ? '전국 (지역을 선택하세요)' : `${region} 지역`
+  }, [places, filter, term, region])
 
   function savePlace(id) {
     const place = places.find((p) => p.id === id)
@@ -106,16 +113,22 @@ export default function App() {
   const profile = profileKey ? profiles[profileKey] : null
   const savedPlaces = places.filter((p) => saved.includes(p.id))
 
-  // 추천 종목 이름들과 연결되는 공공시설 (종목명 부분일치로 매칭)
+  // 추천 공공시설: 추천 종목 + 생활 조건(장소·예산·시간)으로 점수화해 상위 3개
   const recommendedPlaces = useMemo(() => {
     if (!profile) return []
     const names = profile.sports.map(([, name]) => name)
-    const matched = places.filter((p) =>
-      names.some((n) => n.includes(p.sport) || p.sport.includes(n))
-    )
-    // 매칭된 게 없으면 공공시설 상위 3개라도 보여줌
-    return (matched.length ? matched : places).slice(0, 3)
-  }, [profile, places])
+    const scored = places.map((p) => {
+      let score = 0
+      // 종목 일치
+      if (names.some((n) => n.includes(p.sport) || p.sport.includes(n))) score += 3
+      // 조건 일치 (any이거나 일치하면 가점)
+      if (!conditions.place || conditions.place === 'any' || p.place === conditions.place) score += 1
+      if (!conditions.budget || conditions.budget === 'any' || p.budget === conditions.budget) score += 1
+      if (!conditions.time || conditions.time === 'any' || p.time === conditions.time) score += 1
+      return { ...p, _score: score }
+    })
+    return scored.sort((a, b) => b._score - a._score).slice(0, 3)
+  }, [profile, places, conditions])
 
   return (
     <div className="phone">
@@ -167,23 +180,23 @@ export default function App() {
         {page === 'test' && (
           <section className="page active">
             <div className="eyebrow">FIND MY SPORT</div>
-            <h1>나의 운동 성향을<br />알아볼까요?</h1>
-            <p>평소 나의 취향과 가까운 답을 선택해 주세요.</p>
-            <div className="progress"><span style={{ width: `${(qIndex / questions.length) * 100}%` }} /></div>
+            <h1>{qIndex < questions.length ? '나의 운동 성향을' : '나의 생활 조건을'}<br />{qIndex < questions.length ? '알아볼까요?' : '알려주세요'}</h1>
+            <p>{qIndex < questions.length ? '평소 나의 취향과 가까운 답을 선택해 주세요.' : '조건에 맞는 공공 체육시설을 추천해 드려요.'}</p>
+            <div className="progress"><span style={{ width: `${(qIndex / allQuestions.length) * 100}%` }} /></div>
             <div className="row">
-              <span className="pill">QUESTION {qIndex + 1} / {questions.length}</span>
-              <span className="pill">약 1분</span>
+              <span className="pill">QUESTION {qIndex + 1} / {allQuestions.length}</span>
+              <span className="pill">{qIndex < questions.length ? '성향' : '생활 조건'}</span>
             </div>
-            <div className="question">{questions[qIndex].q}</div>
+            <div className="question">{allQuestions[qIndex].q}</div>
             <div className="options">
-              {questions[qIndex].a.map(([t, v]) => (
-                <button key={v} className={`option ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>{t}</button>
+              {allQuestions[qIndex].a.map(([t, v]) => (
+                <button key={String(v)} className={`option ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>{t}</button>
               ))}
             </div>
             <div className="row" style={{ marginTop: 22 }}>
               <button className="secondary" onClick={prevQuestion}>이전</button>
               <button className="primary" onClick={nextQuestion}>
-                {qIndex === questions.length - 1 ? '결과 확인하기 ↗' : '다음 질문 →'}
+                {qIndex === allQuestions.length - 1 ? '결과 확인하기 ↗' : '다음 질문 →'}
               </button>
             </div>
             <p className="note">※ 이 진단은 서비스 기획을 위한 체험용 성향 분류이며, 과학적으로 검증된 심리검사나 의학적 진단이 아닙니다.</p>
@@ -262,7 +275,7 @@ export default function App() {
                     <div><strong>{p.emoji} {p.name}</strong><p>{p.operator} · {p.sport}</p></div>
                     <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>{saved.includes(p.id) ? '♥ 저장됨' : '♡ 저장'}</button>
                   </div>
-                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>{regionLabel}</span></div>
+                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>{p.region} 지역</span></div>
                   <div className="place-actions">
                     <div><div className="price">{p.price}</div><p>{p.desc}</p></div>
                     {p.link ? (
@@ -308,7 +321,7 @@ export default function App() {
               savedPlaces.map((p) => (
                 <div className="recommend" style={{ marginBottom: 8 }} key={p.id}>
                   <div className="emoji">{p.emoji}</div>
-                  <div><strong>{p.name}</strong><small>{p.area} · {p.price}</small></div>
+                  <div><strong>{p.name}</strong><small>{p.region} · {p.price}</small></div>
                 </div>
               ))
             ) : (
