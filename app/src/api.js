@@ -83,3 +83,49 @@ export async function deleteSave(sk) {
   if (!res.ok) throw new Error('삭제하지 못했습니다.')
   return res.json()
 }
+
+// ---- 인기 투표 ----
+// 백엔드가 있으면 DynamoDB(saves 테이블의 vote# 항목)에 누적, 없으면 localStorage.
+// 집계는 전체 사용자 공유를 위해 공용 userId "votes"에 저장한다.
+const VOTE_USER = 'public-votes'
+
+export async function fetchVotes() {
+  if (!API_URL) {
+    return JSON.parse(localStorage.getItem('sportyVotes') || '{}')
+  }
+  const res = await fetch(`${API_URL}/saves/${VOTE_USER}`)
+  if (!res.ok) return {}
+  const items = await res.json()
+  const map = {}
+  items.forEach((it) => {
+    if (it.sk?.startsWith('vote#')) {
+      map[it.sk.slice('vote#'.length)] = (it.payload || it.data)?.count || 0
+    }
+  })
+  return map
+}
+
+// 한 번 누르면 +1 (중복 방지를 위해 내 기기가 이미 누른 종목은 로컬에 기록)
+export async function voteFor(sportId) {
+  const votedKey = 'sportyVotedIds'
+  const voted = JSON.parse(localStorage.getItem(votedKey) || '[]')
+  if (voted.includes(sportId)) return { already: true }
+
+  if (!API_URL) {
+    const map = JSON.parse(localStorage.getItem('sportyVotes') || '{}')
+    map[sportId] = (map[sportId] || 0) + 1
+    localStorage.setItem('sportyVotes', JSON.stringify(map))
+    localStorage.setItem(votedKey, JSON.stringify([...voted, sportId]))
+    return { count: map[sportId] }
+  }
+  // 현재 집계 읽고 +1 하여 저장 (간단한 누적)
+  const current = await fetchVotes()
+  const next = (current[sportId] || 0) + 1
+  await fetch(`${API_URL}/saves/${VOTE_USER}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sk: `vote#${sportId}`, data: { count: next } }),
+  })
+  localStorage.setItem(votedKey, JSON.stringify([...voted, sportId]))
+  return { count: next }
+}

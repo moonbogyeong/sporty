@@ -109,3 +109,62 @@ html { scroll-behavior: smooth; }
   main { padding: 0 16px 28px; }
   h1 { font-size: 27px; }
 }
+
+/* ===== 종목 상세 도식화 + 투표 + 순위 ===== */
+.detail-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  padding: 20px; margin-top: 14px; box-shadow: 0 6px 20px rgba(31,40,25,.06);
+}
+
+/* 난이도 게이지 */
+.gauge-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.gauge-label { font-size: 13px; font-weight: 800; color: #454a42; white-space: nowrap; }
+.gauge { display: flex; gap: 4px; flex: 1; }
+.gauge-seg { flex: 1; height: 10px; border-radius: 5px; background: #e8ebdf; }
+.gauge-seg.on { background: linear-gradient(90deg, #a9d94a, #7fb800); }
+.gauge-val { font-size: 12px; font-weight: 800; color: #6f7a5f; white-space: nowrap; }
+
+/* 스탯 카드 */
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat {
+  background: #f6f8f0; border: 1px solid var(--line); border-radius: 14px;
+  padding: 14px; text-align: center;
+}
+.stat b { display: block; font-size: 20px; letter-spacing: -.5px; }
+.stat small { display: block; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* 장비 칩 */
+.equip-chip {
+  background: #eef4e0; color: #4a5a2c; border: 1px solid #d9e6bf;
+  padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+}
+
+/* 투표 버튼 */
+.vote-btn {
+  width: 100%; margin-top: 18px; padding: 14px;
+  background: var(--lime); color: var(--ink); border: 0; border-radius: 14px;
+  font-size: 14px; font-weight: 900; cursor: pointer;
+  transition: filter .1s ease, transform .1s ease;
+}
+.vote-btn:hover { filter: brightness(.96); }
+.vote-btn:active { transform: scale(.98); }
+
+/* 인기 순위 */
+.rank-list { display: flex; flex-direction: column; gap: 8px; }
+.rank-item {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.rank-item:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(31,40,25,.08); }
+.rank-num {
+  width: 26px; height: 26px; flex: none; border-radius: 8px;
+  display: grid; place-items: center; font-weight: 900; font-size: 13px;
+  background: #e8ebdf; color: #60665c;
+}
+.rank-num.rank-1 { background: #ffd54a; color: #5a4a00; }
+.rank-num.rank-2 { background: #cfd8dc; color: #37474f; }
+.rank-num.rank-3 { background: #e7bd8a; color: #5a3a12; }
+.rank-name { font-weight: 800; }
+.rank-meta { font-size: 11px; color: var(--muted); }
+.rank-votes { margin-left: auto; font-weight: 800; color: #6f7a5f; font-size: 13px; }

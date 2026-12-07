@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchPlaces, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
+import { fetchPlaces, fetchSaves, putSave, deleteSave, fetchVotes, voteFor, usingBackend } from './api.js'
 import { questions, profiles, conditionQuestions } from './data/quiz.js'
 import { sports as sportsCatalog, categories as sportCategories, recommend } from './data/sports.js'
 
@@ -56,6 +56,7 @@ export default function App() {
   const [selectedSport, setSelectedSport] = useState(null) // 종목 상세
   const [discoverCat, setDiscoverCat] = useState('전체')    // DISCOVER 카테고리 필터
   const [recommendedSports, setRecommendedSports] = useState([]) // 진단 추천 종목(카탈로그 기반)
+  const [votes, setVotes] = useState({})                          // 종목별 투표 수 { sportId: count }
 
   // 진단 상태 (성향 6문항 + 조건 3문항 = 총 9문항)
   const allQuestions = useMemo(
@@ -91,6 +92,7 @@ export default function App() {
       setPage('result')
     }
 
+    fetchVotes().then(setVotes).catch(() => {})
     fetchSaves()
       .then((items) => {
         const profileItem = items.find((x) => x.sk === 'profile')
@@ -186,6 +188,23 @@ export default function App() {
     return { nearest: withDist[0], inMyRegion: false }
   }, [term, region, places])
 
+  // 종목 투표
+  async function voteSport(sport) {
+    const res = await voteFor(sport.id)
+    if (res?.already) { showToast('이미 투표한 종목이에요.'); return }
+    setVotes((prev) => ({ ...prev, [sport.id]: res.count }))
+    showToast(`${sport.name}에 투표했어요! 👍`)
+  }
+
+  // 인기 순위 (투표 많은 순 상위 5)
+  const popularRanking = useMemo(() => {
+    return Object.entries(votes)
+      .map(([id, count]) => ({ sport: sportsCatalog.find((s) => s.id === id), count }))
+      .filter((x) => x.sport)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5)
+  }, [votes])
+
   function savePlace(id) {
     const place = places.find((p) => p.id === id)
     if (saved.includes(id)) {
@@ -275,6 +294,23 @@ export default function App() {
               <button className="secondary" onClick={() => startQuiz()}>진단하기</button>
             </div>
 
+            {/* 인기 종목 순위 (사용자 투표 집계) */}
+            <div className="section-head"><h2>🔥 인기 종목 순위</h2><span>사용자 투표</span></div>
+            {popularRanking.length ? (
+              <div className="rank-list">
+                {popularRanking.map((r, i) => (
+                  <div className="rank-item" key={r.sport.id} onClick={() => { setSelectedSport(r.sport); setPage('discover') }}>
+                    <span className={`rank-num rank-${i + 1}`}>{i + 1}</span>
+                    <span className="rank-name">{r.sport.name}</span>
+                    <span className="rank-meta">{r.sport.category}</span>
+                    <span className="rank-votes">👍 {r.count}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="panel saved-empty">아직 투표가 없어요. 종목 탐색에서 좋아하는 종목에 투표해 보세요!</div>
+            )}
+
             <div className="section-head"><h2>SPORTY는 이렇게 시작해요</h2></div>
             <div className="panel">
               <div className="type-row"><b>01&nbsp; DISCOVER</b><span>다양한 스포츠 종목 발견</span></div>
@@ -299,20 +335,56 @@ export default function App() {
               </div>
             )}
             {selectedSport ? (
-              <div className="panel" style={{ marginTop: 14 }}>
+              <div className="detail-card">
                 <div className="row">
                   <h2 style={{ margin: 0 }}>{selectedSport.name}</h2>
                   <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => setSelectedSport(null)}>← 목록</button>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '12px 0 18px' }}>
                   <span className="pill">{selectedSport.category}</span>
                   <span className="pill">{selectedSport.indoorOutdoor}</span>
+                  <span className="pill">{['', '입문', '초급', '중급', '상급', '전문'][selectedSport.difficulty]}</span>
                 </div>
-                <div className="type-row"><b>입문 난이도</b><span>{'★'.repeat(selectedSport.difficulty)}{'☆'.repeat(5 - selectedSport.difficulty)} ({['', '아주 쉬움', '쉬움', '보통', '어려움', '전문적'][selectedSport.difficulty]})</span></div>
-                <div className="type-row"><b>시간당 칼로리</b><span>{selectedSport.caloriesPerHour} kcal</span></div>
-                <div className="type-row"><b>필요 장비</b><span>{(selectedSport.equipment || []).join(', ')}</span></div>
-                <div className="type-row"><b>예상 입문 비용</b><span>{selectedSport.difficulty <= 1 ? '낮음 (장비 최소)' : selectedSport.difficulty <= 3 ? '보통 (기본 장비·강습)' : '다소 높음 (장비·레슨)'}</span></div>
-                <p style={{ marginTop: 10, fontSize: 12, color: '#858b81' }}>입문 난이도·장비·비용은 일반적인 기준이며 시작 방식에 따라 다를 수 있어요.</p>
+
+                {/* 난이도 게이지 */}
+                <div className="gauge-row">
+                  <span className="gauge-label">입문 난이도</span>
+                  <div className="gauge">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <span key={n} className={`gauge-seg ${n <= selectedSport.difficulty ? 'on' : ''}`} />
+                    ))}
+                  </div>
+                  <span className="gauge-val">{['', '아주 쉬움', '쉬움', '보통', '어려움', '전문적'][selectedSport.difficulty]}</span>
+                </div>
+
+                {/* 스탯 카드 2개 */}
+                <div className="stat-grid" style={{ marginTop: 14 }}>
+                  <div className="stat">
+                    <b>🔥 {selectedSport.caloriesPerHour}</b>
+                    <small>시간당 칼로리 (kcal)</small>
+                  </div>
+                  <div className="stat">
+                    <b>💰 {selectedSport.difficulty <= 1 ? '낮음' : selectedSport.difficulty <= 3 ? '보통' : '다소 높음'}</b>
+                    <small>예상 입문 비용</small>
+                  </div>
+                </div>
+
+                {/* 필요 장비 칩 */}
+                <div style={{ marginTop: 16 }}>
+                  <div className="gauge-label" style={{ marginBottom: 8 }}>🎒 필요 장비</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {(selectedSport.equipment || []).map((eq) => (
+                      <span key={eq} className="equip-chip">{eq}</span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 투표 버튼 */}
+                <button className="vote-btn" onClick={() => voteSport(selectedSport)}>
+                  👍 이 종목에 투표하기 {votes[selectedSport.id] ? `(${votes[selectedSport.id]}표)` : ''}
+                </button>
+
+                <p style={{ marginTop: 12, fontSize: 12, color: '#858b81' }}>입문 난이도·장비·비용은 일반적인 기준이며 시작 방식에 따라 다를 수 있어요.</p>
               </div>
             ) : (
               <div className="grid2" style={{ marginTop: 14 }}>
