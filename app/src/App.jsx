@@ -517,23 +517,29 @@ export default function App() {
               </div>
             )}
             <div className="section-head"><h2>이런 스포츠를 추천해요</h2><span>FOR YOU</span></div>
-            <div className="sport-list">
+            <div className="rec-cards">
               {(recommendedSports.length ? recommendedSports : []).map((s, i) => (
                 <div
-                  className="recommend"
+                  className="rec-card2"
                   key={s.id}
-                  style={{ alignItems: 'flex-start', cursor: 'pointer' }}
+                  style={{ '--cat-color': catStyle(s.category).fg }}
                   onClick={() => { setSelectedSport(s); setPage('discover') }}
                 >
-                  <div className="emoji">{i + 1}</div>
-                  <div>
-                    <strong>{s.name}</strong>
-                    <small>{s.category} · {s.indoorOutdoor} · 난이도 {'★'.repeat(s.difficulty)}</small>
-                    <small style={{ color: '#5f6b50', marginTop: 6, display: 'block' }}>
-                      💡 {recommendReason(profileKey)}
-                    </small>
+                  <div className={`rec-rank2 rank-${i + 1}`}>{i + 1}</div>
+                  <div className="rec-body">
+                    <div className="rec-head">
+                      <strong className="rec-sname">{s.name}</strong>
+                      <span className="sc2-badge" style={{ background: catStyle(s.category).bg, color: catStyle(s.category).fg }}>{catStyle(s.category).label}</span>
+                    </div>
+                    <div className="rec-meta2">
+                      <span>{s.indoorOutdoor}</span>
+                      <span className="rec-gauge">
+                        {[1,2,3,4,5].map((n) => <span key={n} className={`sc2-seg ${n <= s.difficulty ? 'on' : ''}`} style={{ width: 14 }} />)}
+                      </span>
+                    </div>
+                    <p className="rec-why">💡 {recommendReason(profileKey)}</p>
                   </div>
-                  <span style={{ marginLeft: 'auto', color: '#9abf4b' }}>자세히 ↗</span>
+                  <span className="rec-more">자세히 ↗</span>
                 </div>
               ))}
             </div>
