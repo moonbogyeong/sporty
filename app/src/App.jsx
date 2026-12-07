@@ -476,12 +476,22 @@ export default function App() {
             ) : (
               <div className="panel saved-empty">
                 {region === '지역 선택'
-                  ? '조건에 맞는 시설이 없어요. 위에서 지역을 선택하거나 검색어를 지워 보세요.'
-                  : `${region} 지역에 "${term || filter}" 조건의 시설이 없어요. 다른 지역·종목으로 바꿔 보세요.`}
+                  ? '등록된 시설 중 조건에 맞는 곳이 없어요. 아래에서 네이버 지도로 바로 찾아보세요.'
+                  : `SPORTY에 등록된 ${region} 지역 "${term || filter}" 시설이 아직 없어요. 네이버 지도에서 실제 시설(공공·민간)을 찾아보세요.`}
+                <br />
+                <a
+                  className="link-btn"
+                  style={{ display: 'inline-block', marginTop: 12, textDecoration: 'none' }}
+                  href={`https://map.naver.com/p/search/${encodeURIComponent(((region !== '지역 선택' ? region + ' ' : '') + (term || '체육시설')).trim())}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  🗺️ 네이버 지도에서 "{(region !== '지역 선택' ? region + ' ' : '') + (term || '체육시설')}" 찾기
+                </a>
                 <br />
                 <button
                   className="secondary"
-                  style={{ marginTop: 12 }}
+                  style={{ marginTop: 10 }}
                   onClick={() => { setTerm(''); setFilter('전체'); setRegion('지역 선택') }}
                 >
                   필터 초기화
