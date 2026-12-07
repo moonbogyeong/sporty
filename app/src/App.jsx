@@ -167,6 +167,27 @@ export default function App() {
     if (region === '지역 선택') showToast('지역을 선택하면 그 지역 공공시설만 볼 수 있어요.')
   }
 
+  // 내 주변 찾기: 버튼을 누를 때만 위치를 1회 사용(자동 수집 안 함).
+  // 추천 1순위 종목(없으면 "체육시설")으로 내 위치 주변을 네이버 지도에서 연다.
+  function findNearby() {
+    const keyword = profile ? profile.sports[0][1] : '체육시설' // 예: 러닝, 수영
+    if (!navigator.geolocation) {
+      showToast('이 브라우저에서는 위치를 쓸 수 없어요. 지역을 선택해 주세요.')
+      return
+    }
+    showToast('내 위치를 확인하는 중...')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords
+        // 네이버 지도: 내 좌표 중심으로 키워드 검색 (공공·민간 모두 표시)
+        const url = `https://map.naver.com/p/search/${encodeURIComponent('내 주변 ' + keyword)}?c=${longitude},${latitude},15,0,0,0,dh`
+        window.open(url, '_blank', 'noopener')
+      },
+      () => showToast('위치 권한이 거부됐어요. 지역을 선택해 찾아볼 수 있어요.'),
+      { timeout: 8000 }
+    )
+  }
+
   const profile = profileKey ? profiles[profileKey] : null
   const savedPlaces = places.filter((p) => saved.includes(p.id))
 
@@ -371,8 +392,9 @@ export default function App() {
         {page === 'experience' && (
           <section className="page active">
             <div className="eyebrow">EXPERIENCE</div>
-            <h1>국가·지자체가 운영하는<br />공공 체육시설</h1>
-            <p>지역을 선택하면 해당 지역에서 이용할 수 있는 공공 체육시설을 종목별로 안내해요. 위치는 자동으로 수집하지 않아요.</p>
+            <h1>내 주변에서<br />직접 경험하기</h1>
+            <p>지역을 선택해 공공 체육시설을 보거나, "내 주변 찾기"로 현재 위치 근처의 공공·민간 시설을 네이버 지도에서 찾아보세요. 위치는 버튼을 누를 때만 1회 사용하고 저장하지 않아요.</p>
+            <button className="primary" style={{ width: '100%', margin: '4px 0 12px' }} onClick={findNearby}>📍 내 주변 찾기</button>
             <select className="search" value={region} onChange={(e) => setRegion(e.target.value)} style={{ appearance: 'auto' }}>
               {REGIONS.map((r) => <option key={r} value={r}>{r === '지역 선택' ? '📍 지역 선택 (예: 서울)' : r}</option>)}
             </select>
