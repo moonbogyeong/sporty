@@ -231,3 +231,38 @@ html { scroll-behavior: smooth; }
 .sc2-gauge { display: flex; gap: 3px; margin-top: auto; padding-top: 8px; }
 .sc2-seg { flex: 1; height: 6px; border-radius: 3px; background: #e8ebdf; }
 .sc2-seg.on { background: linear-gradient(90deg, #a9d94a, #7fb800); }
+
+/* ===== 진단 화면 개선 (v2) ===== */
+.progress--big { height: 10px; background: #e5e9dc; border-radius: 999px; }
+.progress--big span { background: linear-gradient(90deg, #a9d94a, #7fb800); border-radius: 999px; }
+
+.pill--type { background: #e7f0ff; color: #2b5fb3; }
+.pill--cond { background: #fff0e6; color: #c2561f; }
+
+.quiz-box {
+  background: #fff; border: 1px solid var(--line); border-radius: 20px;
+  padding: 22px 18px; margin-top: 16px;
+  box-shadow: 0 6px 22px rgba(31,40,25,.07);
+}
+.quiz-q {
+  font-size: 20px; font-weight: 900; letter-spacing: -.6px; line-height: 1.4;
+  margin-bottom: 18px; color: var(--ink);
+}
+.option2 {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 15px 14px; margin-bottom: 10px; text-align: left;
+  background: #fafbf6; border: 1.5px solid var(--line); border-radius: 14px;
+  font-size: 14px; font-weight: 700; color: #454a42; cursor: pointer;
+  transition: all .12s ease;
+}
+.option2:last-child { margin-bottom: 0; }
+.option2:hover { border-color: #9bcf39; background: #f3fae6; }
+.option2.selected { border: 2px solid #7fb800; background: #eef8d8; color: var(--ink); }
+.opt-badge {
+  flex: none; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center; font-size: 15px;
+  background: #e8ebdf; color: #60665c;
+}
+.option2.selected .opt-badge { background: var(--lime); color: var(--ink); }
+.opt-text { flex: 1; }
+.opt-check { color: #7fb800; font-weight: 900; font-size: 16px; }

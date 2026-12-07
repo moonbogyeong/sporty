@@ -465,16 +465,23 @@ export default function App() {
             <div className="eyebrow">FIND MY SPORT</div>
             <h1>{qIndex < questions.length ? '나의 운동 성향을' : '나의 생활 조건을'}<br />{qIndex < questions.length ? '알아볼까요?' : '알려주세요'}</h1>
             <p>{qIndex < questions.length ? '평소 나의 취향과 가까운 답을 선택해 주세요.' : '조건에 맞는 공공 체육시설을 추천해 드려요.'}</p>
-            <div className="progress"><span style={{ width: `${(qIndex / allQuestions.length) * 100}%` }} /></div>
+            <div className="progress progress--big"><span style={{ width: `${((qIndex + 1) / allQuestions.length) * 100}%` }} /></div>
             <div className="row">
               <span className="pill">QUESTION {qIndex + 1} / {allQuestions.length} · {Math.round(((qIndex + 1) / allQuestions.length) * 100)}%</span>
-              <span className="pill">{qIndex < questions.length ? '성향' : '생활 조건'}</span>
+              <span className={`pill ${qIndex < questions.length ? 'pill--type' : 'pill--cond'}`}>{qIndex < questions.length ? '🧭 성향' : '📍 생활 조건'}</span>
             </div>
-            <div className="question">{allQuestions[qIndex].q}</div>
-            <div className="options">
-              {allQuestions[qIndex].a.map(([t, v]) => (
-                <button key={String(v)} className={`option ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>{t}</button>
-              ))}
+
+            <div className="quiz-box">
+              <div className="quiz-q">{allQuestions[qIndex].q}</div>
+              <div className="options">
+                {allQuestions[qIndex].a.map(([t, v], i) => (
+                  <button key={String(v)} className={`option2 ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>
+                    <span className="opt-badge">{['①','②','③','④','⑤'][i]}</span>
+                    <span className="opt-text">{t}</span>
+                    {answers[qIndex] === v && <span className="opt-check">✓</span>}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="row" style={{ marginTop: 22 }}>
               <button className="secondary" onClick={prevQuestion}>이전</button>
