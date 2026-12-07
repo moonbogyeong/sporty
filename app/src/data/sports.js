@@ -122,23 +122,40 @@ export const sports = [
 // 카테고리 목록(DISCOVER 필터용)
 export const categories = ['전체', ...Array.from(new Set(sports.map((s) => s.category)))]
 
-// 성향 유형(A~E)에 맞는 추천 종목 3개 뽑기 (다양성 위해 카테고리 섞어서)
-export function recommendByType(typeKey, n = 3) {
-  const matched = sports.filter((s) => s.type === typeKey)
-  const pool = matched.length >= n ? matched : sports
-  // 간단히 섞어서 상위 n개
-  const shuffled = [...pool].sort(() => Math.random() - 0.5)
+// 성향 유형(A~E) + 생활조건 + 실력으로 점수화해 추천 (랜덤 없음 = 항상 동일 결과)
+// conditions: { place:'indoor'|'outdoor'|'any', budget:'low'|'mid'|'any', skill:'beginner'|'inter'|'any' }
+export function recommend(typeKey, conditions = {}, n = 3) {
+  const io = conditions.place // indoor/outdoor/any
+  const scored = sports.map((s) => {
+    let score = 0
+    if (s.type === typeKey) score += 5                 // 성향 유형 일치: 큰 가중치
+    // 장소
+    if (io === 'indoor' && s.indoorOutdoor.includes('실내')) score += 2
+    if (io === 'outdoor' && s.indoorOutdoor.includes('실외')) score += 2
+    // 예산(난이도 낮을수록 보통 입문 저비용) — low면 난이도 낮은 쪽 가점
+    if (conditions.budget === 'low') score += (3 - Math.min(s.difficulty, 3))
+    // 실력
+    if (conditions.skill === 'beginner') score += (4 - Math.min(s.difficulty, 4)) // 쉬운 종목 가점
+    if (conditions.skill === 'inter' && s.difficulty >= 3) score += 1
+    // 같은 점수 내 안정적 정렬을 위해 id 기준 보조정렬 (랜덤 아님)
+    return { s, score }
+  })
+  scored.sort((a, b) => (b.score - a.score) || a.s.id.localeCompare(b.s.id))
+  // 카테고리 다양성: 상위에서 서로 다른 카테고리 우선 n개
   const picked = []
   const usedCat = new Set()
-  for (const s of shuffled) {
+  for (const { s } of scored) {
     if (picked.length >= n) break
-    if (!usedCat.has(s.category) || picked.length >= Math.min(n, 2)) {
-      picked.push(s); usedCat.add(s.category)
-    }
+    if (!usedCat.has(s.category)) { picked.push(s); usedCat.add(s.category) }
   }
-  while (picked.length < n && shuffled.length) {
-    const s = shuffled.shift()
-    if (s && !picked.includes(s)) picked.push(s)
+  for (const { s } of scored) {
+    if (picked.length >= n) break
+    if (!picked.includes(s)) picked.push(s)
   }
   return picked.slice(0, n)
+}
+
+// 하위호환
+export function recommendByType(typeKey, n = 3) {
+  return recommend(typeKey, {}, n)
 }

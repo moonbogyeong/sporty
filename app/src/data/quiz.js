@@ -14,6 +14,7 @@ export const conditionQuestions = [
   { id: 'place', q: '운동 장소는 어디가 좋나요?', a: [['실내가 좋아요', 'indoor'], ['야외가 좋아요', 'outdoor'], ['상관없어요', 'any']] },
   { id: 'budget', q: '시작 비용·장비 부담은 어느 정도까지?', a: [['최소한으로 (저비용)', 'low'], ['적당히', 'mid'], ['상관없어요', 'any']] },
   { id: 'time', q: '주로 언제 운동하나요?', a: [['평일 저녁', 'evening'], ['주말', 'weekend'], ['시간 유연해요', 'any']] },
+  { id: 'skill', q: '운동 경험은 어느 정도인가요?', a: [['거의 처음이에요 (입문)', 'beginner'], ['어느 정도 해봤어요 (중급)', 'inter'], ['상관없어요', 'any']] },
 ]
 
 export const profiles = {

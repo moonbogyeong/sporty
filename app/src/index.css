@@ -54,3 +54,58 @@ p{line-height:1.55;color:#656b61;font-size:13px;margin:0}
 .saved-empty{text-align:center;padding:35px 15px;color:var(--muted)}
 .toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:#252a22;color:white;padding:11px 15px;border-radius:12px;font-size:11px;opacity:0;pointer-events:none;transition:.2s;z-index:30;white-space:nowrap}.toast.show{opacity:1}
 @media(min-width:600px){body{padding:20px 0}.phone{border-radius:30px;min-height:calc(100dvh - 40px)}.bottom-nav{bottom:20px;border-radius:0 0 30px 30px}}
+
+/* ===== 디자인 개선 (v2) ===== */
+.phone { box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+
+/* 카드 호버/전환 부드럽게 */
+.sport-card { transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease; }
+.sport-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(31,40,25,.10); border-color: #bcd98f; }
+.sport-card strong { letter-spacing: -.3px; }
+
+/* 추천 순위 배지(숫자) 강조 */
+.recommend .emoji { font-weight: 900; }
+.recommend { transition: transform .12s ease, box-shadow .12s ease; }
+.recommend:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(31,40,25,.08); }
+
+/* 카테고리/필터 칩 */
+.filter { transition: all .12s ease; }
+.filter:hover { border-color: #9bcf39; color: var(--ink); }
+.filter.active { box-shadow: 0 2px 8px rgba(32,37,30,.25); }
+
+/* 진단 옵션 버튼 */
+.option { transition: all .12s ease; }
+.option:hover { border-color: #9bcf39; background: #f8fcee; }
+
+/* 버튼 공통 눌림 효과 */
+.primary, .secondary, .link-btn { transition: transform .1s ease, filter .1s ease; }
+.primary:active, .secondary:active, .link-btn:active { transform: scale(.98); }
+.primary:hover { filter: brightness(.97); }
+
+/* 히어로 살짝 입체감 */
+.hero { box-shadow: 0 12px 30px rgba(32,37,30,.18); }
+.hero h1 { text-shadow: 0 1px 0 rgba(0,0,0,.08); }
+
+/* 섹션 제목 가독성 */
+.section-head h2 { letter-spacing: -.5px; }
+
+/* 패널 그림자 */
+.panel { box-shadow: 0 2px 10px rgba(31,40,25,.04); }
+
+/* 진행바에 숫자 표시 여백 */
+.progress { position: relative; }
+
+/* 결과 유형 버블 그림자 */
+.result-bubble { box-shadow: 0 8px 20px rgba(155,207,46,.35); }
+
+/* 종목 그리드 간격 */
+.grid2 { gap: 11px; }
+
+/* 스크롤 자연스럽게 */
+html { scroll-behavior: smooth; }
+
+/* 작은 화면 여백 */
+@media (max-width: 400px) {
+  main { padding: 0 16px 28px; }
+  h1 { font-size: 27px; }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchPlaces, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
 import { questions, profiles, conditionQuestions } from './data/quiz.js'
-import { sports as sportsCatalog, categories as sportCategories, recommendByType } from './data/sports.js'
+import { sports as sportsCatalog, categories as sportCategories, recommend } from './data/sports.js'
 
 const SPORT_CATEGORIES = [
   { icon: '🏄', name: '수상 스포츠', sub: '서핑 · 패들보드 · 카약' },
@@ -87,7 +87,7 @@ export default function App() {
     const shared = new URLSearchParams(window.location.search).get('result')
     if (shared && ['A', 'B', 'C', 'D', 'E'].includes(shared)) {
       setProfileKey(shared)
-      setRecommendedSports(recommendByType(shared, 3))
+      setRecommendedSports(recommend(shared, {}, 3))
       setPage('result')
     }
 
@@ -127,7 +127,7 @@ export default function App() {
     conditionQuestions.forEach((c, i) => { cond[c.id] = answers[questions.length + i] })
     setProfileKey(top)
     setConditions(cond)
-    setRecommendedSports(recommendByType(top, 3))
+    setRecommendedSports(recommend(top, cond, 3))
     putSave('profile', { key: top, conditions: cond })
       .then(() => showToast('진단 결과를 저장했어요. 마이페이지에서 다시 볼 수 있어요.'))
       .catch(() => {})
@@ -342,7 +342,7 @@ export default function App() {
             <p>{qIndex < questions.length ? '평소 나의 취향과 가까운 답을 선택해 주세요.' : '조건에 맞는 공공 체육시설을 추천해 드려요.'}</p>
             <div className="progress"><span style={{ width: `${(qIndex / allQuestions.length) * 100}%` }} /></div>
             <div className="row">
-              <span className="pill">QUESTION {qIndex + 1} / {allQuestions.length}</span>
+              <span className="pill">QUESTION {qIndex + 1} / {allQuestions.length} · {Math.round(((qIndex + 1) / allQuestions.length) * 100)}%</span>
               <span className="pill">{qIndex < questions.length ? '성향' : '생활 조건'}</span>
             </div>
             <div className="question">{allQuestions[qIndex].q}</div>
