@@ -60,6 +60,7 @@ export default function App() {
   const [toast, setToast] = useState('')
   const [placesLoading, setPlacesLoading] = useState(true)
   const [myLocation, setMyLocation] = useState(null)   // 화면에 표시할 내 위치 글씨
+  const [myCoords, setMyCoords] = useState(null)        // 내 좌표 {lat,lng} (거리 계산용)
   const [locating, setLocating] = useState(false)       // 위치 확인 중
 
   // 처음 로드: 체험 목록 + 내 저장(진단결과/관심체험) 불러오기
@@ -136,6 +137,33 @@ export default function App() {
     })
   }, [places, filter, term, region])
 
+  // 두 좌표 사이 거리(km) — 하버사인 공식
+  function distanceKm(a, b) {
+    const R = 6371
+    const dLat = ((b.lat - a.lat) * Math.PI) / 180
+    const dLng = ((b.lng - a.lng) * Math.PI) / 180
+    const s =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2
+    return Math.round(2 * R * Math.asin(Math.sqrt(s)))
+  }
+
+  // 내 위치 + 검색 종목(term)으로: 내 지역에 있으면 그것, 없으면 전국에서 가장 가까운 시설
+  const nearestInfo = useMemo(() => {
+    if (!myCoords || !term.trim()) return null
+    const t = term.trim().toLowerCase()
+    const matching = places.filter(
+      (p) => [p.sport, p.name].join(' ').toLowerCase().includes(t)
+    )
+    if (matching.length === 0) return { none: true }
+    const withDist = matching
+      .map((p) => ({ ...p, dist: distanceKm(myCoords, { lat: p.lat, lng: p.lng }) }))
+      .sort((a, b) => a.dist - b.dist)
+    const nearest = withDist[0]
+    const inMyRegion = region !== '지역 선택' && nearest.region === region
+    return { nearest, inMyRegion }
+  }, [myCoords, term, region, places])
+
   function savePlace(id) {
     const place = places.find((p) => p.id === id)
     if (saved.includes(id)) {
@@ -193,6 +221,7 @@ export default function App() {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords
+        setMyCoords({ lat: latitude, lng: longitude })
         try {
           // 좌표 → 주소 (OpenStreetMap Nominatim, 키 불필요)
           const res = await fetch(
@@ -453,6 +482,27 @@ export default function App() {
             <div className="row" style={{ margin: '4px 0 12px' }}>
               <b style={{ fontSize: 12 }}>공공 체육시설</b><span className="pill">공식 정보 연결</span>
             </div>
+
+            {/* 내 위치 기반 종목 검색 안내 */}
+            {nearestInfo && (
+              <div className="panel" style={{ marginBottom: 12 }}>
+                {nearestInfo.none ? (
+                  <p>"{term}" 관련 등록 시설이 없어요. 아래 네이버 지도에서 찾아보세요.</p>
+                ) : nearestInfo.inMyRegion ? (
+                  <>
+                    <h3 style={{ margin: 0 }}>✅ 내 주변에 "{term}" 할 수 있는 곳이 있어요!</h3>
+                    <p style={{ marginTop: 6 }}>{nearestInfo.nearest.emoji} {nearestInfo.nearest.name} · {nearestInfo.nearest.region}</p>
+                    <a className="link-btn" style={{ display: 'inline-block', marginTop: 8, textDecoration: 'none' }} href={nearestInfo.nearest.link} target="_blank" rel="noreferrer">네이버 지도에서 보기 ↗</a>
+                  </>
+                ) : (
+                  <>
+                    <h3 style={{ margin: 0 }}>근처에는 없지만, 가장 가까운 곳은…</h3>
+                    <p style={{ marginTop: 6 }}>{nearestInfo.nearest.emoji} {nearestInfo.nearest.name} · {nearestInfo.nearest.region} <b>(약 {nearestInfo.nearest.dist}km)</b></p>
+                    <a className="link-btn" style={{ display: 'inline-block', marginTop: 8, textDecoration: 'none' }} href={nearestInfo.nearest.link} target="_blank" rel="noreferrer">네이버 지도에서 보기 ↗</a>
+                  </>
+                )}
+              </div>
+            )}
             {placesLoading ? (
               <div className="panel saved-empty">공공시설 정보를 불러오는 중이에요...</div>
             ) : visiblePlaces.length ? (
