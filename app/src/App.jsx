@@ -297,9 +297,11 @@ export default function App() {
                   <span className="pill">{selectedSport.category}</span>
                   <span className="pill">{selectedSport.indoorOutdoor}</span>
                 </div>
-                <div className="type-row"><b>난이도</b><span>{'★'.repeat(selectedSport.difficulty)}{'☆'.repeat(5 - selectedSport.difficulty)}</span></div>
+                <div className="type-row"><b>입문 난이도</b><span>{'★'.repeat(selectedSport.difficulty)}{'☆'.repeat(5 - selectedSport.difficulty)} ({['', '아주 쉬움', '쉬움', '보통', '어려움', '전문적'][selectedSport.difficulty]})</span></div>
                 <div className="type-row"><b>시간당 칼로리</b><span>{selectedSport.caloriesPerHour} kcal</span></div>
                 <div className="type-row"><b>필요 장비</b><span>{(selectedSport.equipment || []).join(', ')}</span></div>
+                <div className="type-row"><b>예상 입문 비용</b><span>{selectedSport.difficulty <= 1 ? '낮음 (장비 최소)' : selectedSport.difficulty <= 3 ? '보통 (기본 장비·강습)' : '다소 높음 (장비·레슨)'}</span></div>
+                <p style={{ marginTop: 10, fontSize: 12, color: '#858b81' }}>입문 난이도·장비·비용은 일반적인 기준이며 시작 방식에 따라 다를 수 있어요.</p>
               </div>
             ) : (
               <div className="grid2" style={{ marginTop: 14 }}>
@@ -386,37 +388,16 @@ export default function App() {
               🔗 결과 링크 복사하기
             </button>
 
-            {/* 추천 종목을 실제로 해볼 수 있는 공공 체육시설 */}
-            <div className="section-head"><h2>이 종목, 공공시설에서 시작하세요</h2><span>국가·지자체 운영</span></div>
-            {recommendedPlaces.length ? (
-              <div className="sport-list">
-                {recommendedPlaces.map((p) => (
-                  <div className="recommend" key={p.id}>
-                    <div className="emoji">{p.emoji}</div>
-                    <div>
-                      <strong>{p.name}</strong>
-                      <small>{p.operator} · {p.sport}</small>
-                    </div>
-                    <a className="link-btn" style={{ marginLeft: 'auto', textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 ↗</a>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="panel saved-empty">
-                추천 종목과 연결된 공공시설을 준비 중이에요.<br />체험 찾기에서 전체 공공시설을 둘러보세요.
-              </div>
-            )}
-
             <div className="promo">
-              <div><strong>더 많은 공공 체육시설을 볼까요?</strong><p>전국 국민체육센터·청소년수련관을 둘러보세요.</p></div>
-              <button className="secondary" onClick={() => setPage('experience')}>전체 보기</button>
+              <div><strong>추천 종목이 궁금하다면?</strong><p>종목별 입문 난이도·장비·비용을 확인해 보세요.</p></div>
+              <button className="secondary" onClick={() => { setSelectedSport(null); setPage('discover') }}>종목 자세히 보기</button>
             </div>
             <button className="secondary" style={{ width: '100%', marginTop: 12 }} onClick={() => startQuiz(true)}>진단 다시 하기</button>
           </section>
         )}
 
-        {/* 체험 */}
-        {page === 'experience' && (
+        {/* 체험(제거됨) */}
+        {false && page === 'experience' && (
           <section className="page active">
             <div className="eyebrow">EXPERIENCE</div>
             <h1>지역에서<br />직접 경험하기</h1>
@@ -553,7 +534,7 @@ export default function App() {
       <nav className="bottom-nav">
         <button className={`nav-btn ${page === 'home' ? 'active' : ''}`} onClick={() => setPage('home')}><b>⌂</b>홈</button>
         <button className={`nav-btn ${page === 'test' ? 'active' : ''}`} onClick={() => startQuiz()}><b>◉</b>성향 진단</button>
-        <button className={`nav-btn ${page === 'experience' ? 'active' : ''}`} onClick={() => setPage('experience')}><b>⌖</b>체험 찾기</button>
+        <button className={`nav-btn ${page === 'discover' ? 'active' : ''}`} onClick={() => { setSelectedSport(null); setPage('discover') }}><b>⌖</b>종목 탐색</button>
         <button className={`nav-btn ${page === 'mypage' ? 'active' : ''}`} onClick={() => setPage('mypage')}><b>○</b>마이</button>
       </nav>
 
