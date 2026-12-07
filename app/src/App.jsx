@@ -36,6 +36,19 @@ function conditionLabels(conditions) {
 // 사용자가 직접 고르는 지역 (GPS 자동 감지 안 함 → 위치 자동 노출 없음)
 const REGIONS = ['지역 선택', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
 
+// 지역 대표 좌표 (가장 가까운 지역 계산용)
+const REGION_COORDS = {
+  서울: { lat: 37.5665, lng: 126.9780 }, 부산: { lat: 35.1796, lng: 129.0756 },
+  대구: { lat: 35.8714, lng: 128.6014 }, 인천: { lat: 37.4563, lng: 126.7052 },
+  광주: { lat: 35.1595, lng: 126.8526 }, 대전: { lat: 36.3504, lng: 127.3845 },
+  울산: { lat: 35.5384, lng: 129.3114 }, 세종: { lat: 36.4800, lng: 127.2890 },
+  경기: { lat: 37.2750, lng: 127.0095 }, 강원: { lat: 37.8228, lng: 128.1555 },
+  충북: { lat: 36.6357, lng: 127.4917 }, 충남: { lat: 36.6588, lng: 126.6728 },
+  전북: { lat: 35.8203, lng: 127.1088 }, 전남: { lat: 34.8161, lng: 126.4630 },
+  경북: { lat: 36.5760, lng: 128.5056 }, 경남: { lat: 35.2383, lng: 128.6924 },
+  제주: { lat: 33.4996, lng: 126.5312 },
+}
+
 export default function App() {
   const [page, setPage] = useState('home')
   const [places, setPlaces] = useState([])
@@ -59,9 +72,6 @@ export default function App() {
   const [saved, setSaved] = useState([]) // 저장된 체험 id 목록
   const [toast, setToast] = useState('')
   const [placesLoading, setPlacesLoading] = useState(true)
-  const [myLocation, setMyLocation] = useState(null)   // 화면에 표시할 내 위치 글씨
-  const [myCoords, setMyCoords] = useState(null)        // 내 좌표 {lat,lng} (거리 계산용)
-  const [locating, setLocating] = useState(false)       // 위치 확인 중
 
   // 처음 로드: 체험 목록 + 내 저장(진단결과/관심체험) 불러오기
   useEffect(() => {
@@ -148,21 +158,29 @@ export default function App() {
     return Math.round(2 * R * Math.asin(Math.sqrt(s)))
   }
 
-  // 내 위치 + 검색 종목(term)으로: 내 지역에 있으면 그것, 없으면 전국에서 가장 가까운 시설
+  // 선택한 지역 + 검색 종목(term)으로:
+  //  - 선택 지역에 그 종목이 있으면 → "내 지역에 있어요"
+  //  - 없으면 → 선택 지역 좌표 기준 가장 가까운 지역의 그 종목 시설 안내
+  // (GPS·외부 서비스 없이 지역 좌표만 사용 → 항상 안정적으로 작동)
   const nearestInfo = useMemo(() => {
-    if (!myCoords || !term.trim()) return null
+    if (region === '지역 선택' || !term.trim()) return null
     const t = term.trim().toLowerCase()
     const matching = places.filter(
       (p) => [p.sport, p.name].join(' ').toLowerCase().includes(t)
     )
     if (matching.length === 0) return { none: true }
+
+    // 선택 지역에 있으면 바로 그것
+    const inRegion = matching.find((p) => p.region === region)
+    if (inRegion) return { nearest: inRegion, inMyRegion: true }
+
+    // 없으면 선택 지역 좌표 기준 가장 가까운 시설
+    const origin = REGION_COORDS[region]
     const withDist = matching
-      .map((p) => ({ ...p, dist: distanceKm(myCoords, { lat: p.lat, lng: p.lng }) }))
-      .sort((a, b) => a.dist - b.dist)
-    const nearest = withDist[0]
-    const inMyRegion = region !== '지역 선택' && nearest.region === region
-    return { nearest, inMyRegion }
-  }, [myCoords, term, region, places])
+      .map((p) => ({ ...p, dist: origin ? distanceKm(origin, { lat: p.lat, lng: p.lng }) : null }))
+      .sort((a, b) => (a.dist ?? 9999) - (b.dist ?? 9999))
+    return { nearest: withDist[0], inMyRegion: false }
+  }, [term, region, places])
 
   function savePlace(id) {
     const place = places.find((p) => p.id === id)
@@ -195,63 +213,6 @@ export default function App() {
     setFilter('전체')
     setPage('experience')
     if (region === '지역 선택') showToast('지역을 선택하면 그 지역 공공시설만 볼 수 있어요.')
-  }
-
-  // 내 주변 찾기: 버튼을 누를 때만 위치를 1회 사용(자동 수집 안 함).
-  // 좌표를 주소로 바꿔 화면에 "현재 위치"를 글씨로 보여주고,
-  // 그 지역(시/도)을 자동 선택해 앱 안에서 해당 지역 시설을 바로 보여준다.
-  const SIDO_MAP = {
-    '서울': '서울', '부산': '부산', '대구': '대구', '인천': '인천', '광주': '광주',
-    '대전': '대전', '울산': '울산', '세종': '세종', '경기': '경기', '강원': '강원',
-    '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북',
-    '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주': '제주',
-  }
-  function matchRegion(address) {
-    for (const key of Object.keys(SIDO_MAP)) {
-      if (address.includes(key)) return SIDO_MAP[key]
-    }
-    return null
-  }
-  function findNearby() {
-    if (!navigator.geolocation) {
-      showToast('이 브라우저에서는 위치를 쓸 수 없어요. 지역을 선택해 주세요.')
-      return
-    }
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords
-        setMyCoords({ lat: latitude, lng: longitude })
-        try {
-          // 좌표 → 주소 (OpenStreetMap Nominatim, 키 불필요)
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=ko&zoom=12`
-          )
-          const data = await res.json()
-          const addr = data.display_name || ''
-          const a = data.address || {}
-          const shortAddr = [a.city || a.province || a.state, a.borough || a.city_district || a.county, a.suburb || a.town]
-            .filter(Boolean).join(' ') || addr
-          setMyLocation(shortAddr)
-          const matched = matchRegion(addr)
-          if (matched) {
-            setRegion(matched)
-            setTerm('')
-            setFilter('전체')
-            showToast(`현재 위치(${matched})를 기준으로 시설을 찾았어요.`)
-          } else {
-            showToast('현재 위치를 찾았어요. 아래에서 지역을 선택해 주세요.')
-          }
-        } catch {
-          setMyLocation(`위도 ${latitude.toFixed(3)}, 경도 ${longitude.toFixed(3)}`)
-          showToast('위치는 확인했지만 주소 변환에 실패했어요. 지역을 선택해 주세요.')
-        } finally {
-          setLocating(false)
-        }
-      },
-      () => { setLocating(false); showToast('위치 권한이 거부됐어요. 지역을 선택해 찾아볼 수 있어요.') },
-      { timeout: 8000 }
-    )
   }
 
   const profile = profileKey ? profiles[profileKey] : null
@@ -458,18 +419,8 @@ export default function App() {
         {page === 'experience' && (
           <section className="page active">
             <div className="eyebrow">EXPERIENCE</div>
-            <h1>내 주변에서<br />직접 경험하기</h1>
-            <p>지역을 선택해 공공 체육시설을 보거나, "내 주변 찾기"로 현재 위치 근처의 공공·민간 시설을 네이버 지도에서 찾아보세요. 위치는 버튼을 누를 때만 1회 사용하고 저장하지 않아요.</p>
-            <button className="primary" style={{ width: '100%', margin: '4px 0 8px' }} onClick={findNearby} disabled={locating}>
-              {locating ? '📍 위치 확인 중...' : '📍 내 주변 찾기'}
-            </button>
-            {myLocation && (
-              <div className="panel" style={{ padding: '12px 14px', margin: '0 0 12px' }}>
-                <span className="pill">현재 위치</span>
-                <span style={{ marginLeft: 8, fontWeight: 700 }}>📍 {myLocation}</span>
-                <p style={{ marginTop: 6 }}>이 위치를 기준으로 아래 시설을 찾았어요. (위치는 저장하지 않아요)</p>
-              </div>
-            )}
+            <h1>지역에서<br />직접 경험하기</h1>
+            <p>지역과 종목을 선택하면, 그 지역의 공공 체육시설을 안내하고 없으면 가장 가까운 지역을 알려드려요.</p>
             <select className="search" value={region} onChange={(e) => setRegion(e.target.value)} style={{ appearance: 'auto' }}>
               {REGIONS.map((r) => <option key={r} value={r}>{r === '지역 선택' ? '📍 지역 선택 (예: 서울)' : r}</option>)}
             </select>
