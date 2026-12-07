@@ -59,6 +59,8 @@ export default function App() {
   const [saved, setSaved] = useState([]) // 저장된 체험 id 목록
   const [toast, setToast] = useState('')
   const [placesLoading, setPlacesLoading] = useState(true)
+  const [myLocation, setMyLocation] = useState(null)   // 화면에 표시할 내 위치 글씨
+  const [locating, setLocating] = useState(false)       // 위치 확인 중
 
   // 처음 로드: 체험 목록 + 내 저장(진단결과/관심체험) 불러오기
   useEffect(() => {
@@ -168,22 +170,57 @@ export default function App() {
   }
 
   // 내 주변 찾기: 버튼을 누를 때만 위치를 1회 사용(자동 수집 안 함).
-  // 추천 1순위 종목(없으면 "체육시설")으로 내 위치 주변을 네이버 지도에서 연다.
+  // 좌표를 주소로 바꿔 화면에 "현재 위치"를 글씨로 보여주고,
+  // 그 지역(시/도)을 자동 선택해 앱 안에서 해당 지역 시설을 바로 보여준다.
+  const SIDO_MAP = {
+    '서울': '서울', '부산': '부산', '대구': '대구', '인천': '인천', '광주': '광주',
+    '대전': '대전', '울산': '울산', '세종': '세종', '경기': '경기', '강원': '강원',
+    '충청북도': '충북', '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북',
+    '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주': '제주',
+  }
+  function matchRegion(address) {
+    for (const key of Object.keys(SIDO_MAP)) {
+      if (address.includes(key)) return SIDO_MAP[key]
+    }
+    return null
+  }
   function findNearby() {
-    const keyword = profile ? profile.sports[0][1] : '체육시설' // 예: 러닝, 수영
     if (!navigator.geolocation) {
       showToast('이 브라우저에서는 위치를 쓸 수 없어요. 지역을 선택해 주세요.')
       return
     }
-    showToast('내 위치를 확인하는 중...')
+    setLocating(true)
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const { latitude, longitude } = pos.coords
-        // 네이버 지도: 내 좌표 중심으로 키워드 검색 (공공·민간 모두 표시)
-        const url = `https://map.naver.com/p/search/${encodeURIComponent('내 주변 ' + keyword)}?c=${longitude},${latitude},15,0,0,0,dh`
-        window.open(url, '_blank', 'noopener')
+        try {
+          // 좌표 → 주소 (OpenStreetMap Nominatim, 키 불필요)
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=ko&zoom=12`
+          )
+          const data = await res.json()
+          const addr = data.display_name || ''
+          const a = data.address || {}
+          const shortAddr = [a.city || a.province || a.state, a.borough || a.city_district || a.county, a.suburb || a.town]
+            .filter(Boolean).join(' ') || addr
+          setMyLocation(shortAddr)
+          const matched = matchRegion(addr)
+          if (matched) {
+            setRegion(matched)
+            setTerm('')
+            setFilter('전체')
+            showToast(`현재 위치(${matched})를 기준으로 시설을 찾았어요.`)
+          } else {
+            showToast('현재 위치를 찾았어요. 아래에서 지역을 선택해 주세요.')
+          }
+        } catch {
+          setMyLocation(`위도 ${latitude.toFixed(3)}, 경도 ${longitude.toFixed(3)}`)
+          showToast('위치는 확인했지만 주소 변환에 실패했어요. 지역을 선택해 주세요.')
+        } finally {
+          setLocating(false)
+        }
       },
-      () => showToast('위치 권한이 거부됐어요. 지역을 선택해 찾아볼 수 있어요.'),
+      () => { setLocating(false); showToast('위치 권한이 거부됐어요. 지역을 선택해 찾아볼 수 있어요.') },
       { timeout: 8000 }
     )
   }
@@ -394,7 +431,16 @@ export default function App() {
             <div className="eyebrow">EXPERIENCE</div>
             <h1>내 주변에서<br />직접 경험하기</h1>
             <p>지역을 선택해 공공 체육시설을 보거나, "내 주변 찾기"로 현재 위치 근처의 공공·민간 시설을 네이버 지도에서 찾아보세요. 위치는 버튼을 누를 때만 1회 사용하고 저장하지 않아요.</p>
-            <button className="primary" style={{ width: '100%', margin: '4px 0 12px' }} onClick={findNearby}>📍 내 주변 찾기</button>
+            <button className="primary" style={{ width: '100%', margin: '4px 0 8px' }} onClick={findNearby} disabled={locating}>
+              {locating ? '📍 위치 확인 중...' : '📍 내 주변 찾기'}
+            </button>
+            {myLocation && (
+              <div className="panel" style={{ padding: '12px 14px', margin: '0 0 12px' }}>
+                <span className="pill">현재 위치</span>
+                <span style={{ marginLeft: 8, fontWeight: 700 }}>📍 {myLocation}</span>
+                <p style={{ marginTop: 6 }}>이 위치를 기준으로 아래 시설을 찾았어요. (위치는 저장하지 않아요)</p>
+              </div>
+            )}
             <select className="search" value={region} onChange={(e) => setRegion(e.target.value)} style={{ appearance: 'auto' }}>
               {REGIONS.map((r) => <option key={r} value={r}>{r === '지역 선택' ? '📍 지역 선택 (예: 서울)' : r}</option>)}
             </select>
