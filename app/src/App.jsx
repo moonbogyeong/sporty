@@ -12,6 +12,10 @@ const SPORT_CATEGORIES = [
 ]
 const FILTERS = ['전체', '강습', '원데이 클래스', '대관']
 
+// 카테고리별 기본 아이콘 (종목 카드·상세에 표시)
+const CAT_EMOJI = { 피트니스: '🏋️', 구기: '🏀', 라켓: '🎾', 투기: '🥊', 아웃도어: '🏔️' }
+const catEmoji = (cat) => CAT_EMOJI[cat] || '🏃'
+
 // 유형(A~E)별 "왜 이 종목이 추천되는지" 이유 문장
 const TYPE_REASON = {
   A: '목표를 세우고 기록으로 성취감을 느끼는 성향과 잘 맞아요',
@@ -369,7 +373,7 @@ export default function App() {
             {selectedSport ? (
               <div className="detail-card">
                 <div className="row">
-                  <h2 style={{ margin: 0 }}>{selectedSport.name}</h2>
+                  <h2 style={{ margin: 0 }}>{catEmoji(selectedSport.category)} {selectedSport.name}</h2>
                   <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => setSelectedSport(null)}>← 목록</button>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '12px 0 18px' }}>
@@ -432,11 +436,19 @@ export default function App() {
                 {sportsCatalog
                   .filter((s) => discoverCat === '전체' || s.category === discoverCat)
                   .map((s) => (
-                    <div className="sport-card" key={s.id} onClick={() => setSelectedSport(s)}>
-                      <strong>{s.name}</strong>
-                      <small>{s.category} · {s.indoorOutdoor}</small>
-                      <small style={{ color: '#9abf4b', marginTop: 6 }}>난이도 {'★'.repeat(s.difficulty)}</small>
-                    </div>
+                    <button className="sport-card2" key={s.id} onClick={() => setSelectedSport(s)}>
+                      <div className="sc2-top">
+                        <span className="sc2-emoji">{catEmoji(s.category)}</span>
+                        <span className="sc2-io">{s.indoorOutdoor}</span>
+                      </div>
+                      <strong className="sc2-name">{s.name}</strong>
+                      <span className="sc2-cat">{s.category}</span>
+                      <div className="sc2-gauge">
+                        {[1,2,3,4,5].map((n) => (
+                          <span key={n} className={`sc2-seg ${n <= s.difficulty ? 'on' : ''}`} />
+                        ))}
+                      </div>
+                    </button>
                   ))}
               </div>
             )}
