@@ -106,10 +106,12 @@ export async function fetchVotes() {
 }
 
 // 한 번 누르면 +1 (중복 방지를 위해 내 기기가 이미 누른 종목은 로컬에 기록)
+export const VOTE_LIMIT = 5
 export async function voteFor(sportId) {
   const votedKey = 'sportyVotedIds'
   const voted = JSON.parse(localStorage.getItem(votedKey) || '[]')
   if (voted.includes(sportId)) return { already: true }
+  if (voted.length >= VOTE_LIMIT) return { limit: true }
 
   if (!API_URL) {
     const map = JSON.parse(localStorage.getItem('sportyVotes') || '{}')

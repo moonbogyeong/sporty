@@ -4,10 +4,11 @@ import { questions, profiles, conditionQuestions } from './data/quiz.js'
 import { sports as sportsCatalog, categories as sportCategories, recommend } from './data/sports.js'
 
 const SPORT_CATEGORIES = [
-  { icon: '🏄', name: '수상 스포츠', sub: '서핑 · 패들보드 · 카약' },
-  { icon: '🎾', name: '라켓 스포츠', sub: '테니스 · 배드민턴 · 스쿼시' },
-  { icon: '🧗', name: '아웃도어', sub: '클라이밍 · 등산 · 러닝' },
-  { icon: '🏋️', name: '피트니스', sub: '헬스 · 필라테스 · 요가' },
+  { icon: '🏀', name: '구기 스포츠', sub: '축구 · 농구 · 배구', cat: '구기' },
+  { icon: '🎾', name: '라켓 스포츠', sub: '테니스 · 배드민턴 · 스쿼시', cat: '라켓' },
+  { icon: '🥊', name: '투기·무술', sub: '복싱 · 유도 · 태권도', cat: '투기' },
+  { icon: '🧗', name: '아웃도어', sub: '수영 · 클라이밍 · 사이클', cat: '아웃도어' },
+  { icon: '🏋️', name: '피트니스', sub: '헬스 · 필라테스 · 요가', cat: '피트니스' },
 ]
 const FILTERS = ['전체', '강습', '원데이 클래스', '대관']
 
@@ -96,8 +97,13 @@ export default function App() {
     fetchSaves()
       .then((items) => {
         const profileItem = items.find((x) => x.sk === 'profile')
-        if (profileItem) setProfileKey((profileItem.payload || profileItem.data)?.key || null)
+        if (profileItem) {
+          const key = (profileItem.payload || profileItem.data)?.key || null
+          setProfileKey(key)
+          if (key) setRecommendedSports(recommend(key, {}, 3))
+        }
         setSaved(items.filter((x) => x.sk.startsWith('place#')).map((x) => x.sk.slice('place#'.length)))
+        setSavedSports(items.filter((x) => x.sk.startsWith('sport#')).map((x) => x.sk.slice('sport#'.length)))
       })
       .catch(() => {})
   }, [])
@@ -188,12 +194,27 @@ export default function App() {
     return { nearest: withDist[0], inMyRegion: false }
   }, [term, region, places])
 
-  // 종목 투표
+  // 종목 투표 (1인당 최대 5종목)
   async function voteSport(sport) {
     const res = await voteFor(sport.id)
     if (res?.already) { showToast('이미 투표한 종목이에요.'); return }
+    if (res?.limit) { showToast('투표는 1인당 5종목까지 가능해요.'); return }
     setVotes((prev) => ({ ...prev, [sport.id]: res.count }))
     showToast(`${sport.name}에 투표했어요! 👍`)
+  }
+
+  // 관심 종목 저장(토글) — DynamoDB(sport#id)에 저장
+  const [savedSports, setSavedSports] = useState([]) // 저장한 종목 id
+  function toggleSaveSport(sport) {
+    if (savedSports.includes(sport.id)) {
+      setSavedSports((p) => p.filter((x) => x !== sport.id))
+      deleteSave(`sport#${sport.id}`).catch(() => {})
+      showToast('관심 종목에서 뺐어요.')
+    } else {
+      setSavedSports((p) => [...p, sport.id])
+      putSave(`sport#${sport.id}`, { id: sport.id, name: sport.name }).catch(() => {})
+      showToast('관심 종목에 저장했어요. ⭐')
+    }
   }
 
   // 인기 순위 (투표 많은 순 상위 5)
@@ -202,7 +223,7 @@ export default function App() {
       .map(([id, count]) => ({ sport: sportsCatalog.find((s) => s.id === id), count }))
       .filter((x) => x.sport)
       .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
+      .slice(0, 3)
   }, [votes])
 
   function savePlace(id) {
@@ -280,8 +301,8 @@ export default function App() {
             <div className="section-head"><h2>새로운 스포츠 발견</h2><span onClick={() => setPage('discover')} style={{ cursor: 'pointer' }}>종목 전체 보기 ↗</span></div>
             <div className="grid2">
               {SPORT_CATEGORIES.map((c, i) => (
-                <div className="sport-card" key={c.name} onClick={() => setPage('discover')}>
-                  {i === 0 && <span className="tag">TRY NEW</span>}
+                <div className="sport-card" key={c.name} onClick={() => { setSelectedSport(null); setDiscoverCat(c.cat); setPage('discover') }}>
+                  {i === 0 && <span className="tag">인기</span>}
                   <div className="sport-icon">{c.icon}</div>
                   <strong>{c.name}</strong>
                   <small>{c.sub}</small>
@@ -379,10 +400,19 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 투표 버튼 */}
-                <button className="vote-btn" onClick={() => voteSport(selectedSport)}>
-                  👍 이 종목에 투표하기 {votes[selectedSport.id] ? `(${votes[selectedSport.id]}표)` : ''}
-                </button>
+                {/* 저장 + 투표 버튼 */}
+                <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
+                  <button
+                    className="secondary"
+                    style={{ flex: 1, padding: 14, fontSize: 14, fontWeight: 800 }}
+                    onClick={() => toggleSaveSport(selectedSport)}
+                  >
+                    {savedSports.includes(selectedSport.id) ? '⭐ 저장됨' : '☆ 관심 저장'}
+                  </button>
+                  <button className="vote-btn" style={{ flex: 1, marginTop: 0 }} onClick={() => voteSport(selectedSport)}>
+                    👍 투표 {votes[selectedSport.id] ? `(${votes[selectedSport.id]})` : ''}
+                  </button>
+                </div>
 
                 <p style={{ marginTop: 12, fontSize: 12, color: '#858b81' }}>입문 난이도·장비·비용은 일반적인 기준이며 시작 방식에 따라 다를 수 있어요.</p>
               </div>
@@ -597,20 +627,20 @@ export default function App() {
                 </>
               )}
             </div>
-            <div className="section-head"><h2>저장한 체험</h2><span>{saved.length} SAVED</span></div>
-            {savedPlaces.length ? (
-              savedPlaces.map((p) => (
-                <div className="recommend" style={{ marginBottom: 8 }} key={p.id}>
-                  <div className="emoji">{p.emoji}</div>
-                  <div><strong>{p.name}</strong><small>{p.region} · {p.price}</small></div>
-                  <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
-                    {p.link && <a className="link-btn" style={{ textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 ↗</a>}
-                    <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>해제</button>
+            <div className="section-head"><h2>⭐ 관심 종목</h2><span>{savedSports.length} 저장</span></div>
+            {savedSports.length ? (
+              savedSports
+                .map((id) => sportsCatalog.find((s) => s.id === id))
+                .filter(Boolean)
+                .map((s) => (
+                  <div className="recommend" style={{ marginBottom: 8, cursor: 'pointer' }} key={s.id} onClick={() => { setSelectedSport(s); setPage('discover') }}>
+                    <div className="emoji">⭐</div>
+                    <div><strong>{s.name}</strong><small>{s.category} · {s.indoorOutdoor} · 난이도 {'★'.repeat(s.difficulty)}</small></div>
+                    <button className="secondary" style={{ marginLeft: 'auto', padding: '7px 9px' }} onClick={(e) => { e.stopPropagation(); toggleSaveSport(s) }}>해제</button>
                   </div>
-                </div>
-              ))
+                ))
             ) : (
-              <div className="panel saved-empty">관심 있는 체험을 저장하면 여기에 표시돼요.</div>
+              <div className="panel saved-empty">종목 탐색에서 ☆ 관심 저장을 누르면 여기에 표시돼요.</div>
             )}
             <div className="section-head"><h2>SPORTY가 지향하는 것</h2></div>
             <div className="panel">
