@@ -1,109 +1,144 @@
-// SPORTY 종목 데이터
-// traits: 추천 매칭용 성향 태그 (테스트 답변과 비교해 점수 계산)
-//   place: indoor | outdoor | both
-//   social: solo | team | both
-//   intensity: 1(낮음)~5(높음)
-//   difficulty: 1(쉬움)~5(어려움)
-//   budget: low | mid | high  (시작 비용/장비 부담)
+// SPORTY 종목 카탈로그 (100종목, 5개 카테고리)
+// 필드: id, name, category, indoorOutdoor(실내/실외/실내·실외), difficulty(1~5),
+//       caloriesPerHour, equipment[], type(A~E 성향), intensity(1~5)
+// type: A 도전·성취 / B 나만의 루틴 / C 함께 즐김 / D 배우고 성장 / E 분위기·경험
+// 추천은 이 type을 성향 결과(A~E)와 매칭해 사용한다.
+
+const mk = (id, name, category, io, difficulty, cal, equipment, type, intensity) =>
+  ({ id, name, category, indoorOutdoor: io, difficulty, caloriesPerHour: cal, equipment, type, intensity })
+
 export const sports = [
-  { id: 'running',   name: '러닝',     category: '아웃도어', indoorOutdoor: '실외',      difficulty: 1, caloriesPerHour: 700, equipment: ['러닝화'],
-    traits: { place: 'outdoor', social: 'solo', intensity: 4, difficulty: 1, budget: 'low' } },
-  { id: 'yoga',      name: '요가',     category: '피트니스', indoorOutdoor: '실내',      difficulty: 1, caloriesPerHour: 250, equipment: ['요가매트'],
-    traits: { place: 'indoor', social: 'solo', intensity: 2, difficulty: 1, budget: 'low' } },
-  { id: 'badminton', name: '배드민턴', category: '라켓',     indoorOutdoor: '실내',      difficulty: 2, caloriesPerHour: 450, equipment: ['라켓', '셔틀콕'],
-    traits: { place: 'indoor', social: 'team', intensity: 3, difficulty: 2, budget: 'low' } },
-  { id: 'swimming',  name: '수영',     category: '수상',     indoorOutdoor: '실내',      difficulty: 3, caloriesPerHour: 600, equipment: ['수영복', '수경'],
-    traits: { place: 'indoor', social: 'solo', intensity: 4, difficulty: 3, budget: 'mid' } },
-  { id: 'cycling',   name: '사이클링', category: '아웃도어', indoorOutdoor: '실외',      difficulty: 2, caloriesPerHour: 500, equipment: ['자전거', '헬멧'],
-    traits: { place: 'outdoor', social: 'both', intensity: 3, difficulty: 2, budget: 'high' } },
-  { id: 'climbing',  name: '클라이밍', category: '아웃도어', indoorOutdoor: '실내/실외', difficulty: 3, caloriesPerHour: 500, equipment: ['암벽화', '초크'],
-    traits: { place: 'both', social: 'solo', intensity: 4, difficulty: 3, budget: 'mid' } },
-  { id: 'soccer',    name: '축구',     category: '구기',     indoorOutdoor: '실외',      difficulty: 3, caloriesPerHour: 650, equipment: ['축구화', '유니폼'],
-    traits: { place: 'outdoor', social: 'team', intensity: 5, difficulty: 3, budget: 'mid' } },
-  { id: 'tennis',    name: '테니스',   category: '라켓',     indoorOutdoor: '실외',      difficulty: 4, caloriesPerHour: 550, equipment: ['라켓', '테니스공'],
-    traits: { place: 'outdoor', social: 'team', intensity: 4, difficulty: 4, budget: 'high' } },
+  // 1. 피트니스·러닝·인도어 (type 주로 A/B/E)
+  mk('health', '헬스 (웨이트)', '피트니스', '실내', 2, 400, ['운동복', '운동화'], 'B', 3),
+  mk('crossfit', '크로스핏', '피트니스', '실내', 4, 700, ['운동복'], 'A', 5),
+  mk('f45', 'F45 기능성 트레이닝', '피트니스', '실내', 3, 650, ['운동복'], 'C', 4),
+  mk('pilates', '필라테스', '피트니스', '실내', 2, 300, ['편한 복장'], 'B', 2),
+  mk('yoga', '요가', '피트니스', '실내', 1, 250, ['요가매트'], 'E', 2),
+  mk('flyingyoga', '플라잉 요가', '피트니스', '실내', 3, 350, ['편한 복장'], 'E', 3),
+  mk('bungee', '번지 피트니스', '피트니스', '실내', 3, 500, ['운동복'], 'E', 4),
+  mk('spinning', '스피닝 (실내 사이클)', '피트니스', '실내', 3, 600, ['운동복'], 'A', 4),
+  mk('running', '러닝', '피트니스', '실외', 1, 700, ['러닝화'], 'A', 4),
+  mk('trailrun', '트레일 러닝', '피트니스', '실외', 3, 750, ['트레일화'], 'A', 5),
+  mk('marathon', '마라톤', '피트니스', '실외', 4, 800, ['러닝화'], 'A', 5),
+  mk('powerwalk', '경보·파워워킹', '피트니스', '실외', 1, 400, ['운동화'], 'B', 2),
+  mk('jumprope', '줄넘기', '피트니스', '실내·실외', 1, 700, ['줄넘기'], 'B', 4),
+  mk('stairs', '계단 오르기', '피트니스', '실내', 2, 650, ['운동화'], 'A', 4),
+  mk('rowing', '로잉 (실내 조정)', '피트니스', '실내', 2, 600, ['운동복'], 'B', 4),
+  mk('calisthenics', '맨몸 운동 (칼리스데닉스)', '피트니스', '실내·실외', 3, 450, ['철봉(선택)'], 'D', 4),
+  mk('gymnastics', '기계체조', '피트니스', '실내', 5, 500, ['체조복'], 'D', 4),
+  mk('rhythmic', '리듬체조', '피트니스', '실내', 5, 450, ['체조복', '기구'], 'D', 4),
+  mk('trampoline', '트램펄린 피트니스', '피트니스', '실내', 2, 500, ['운동복'], 'E', 4),
+  mk('balletfit', '발레핏', '피트니스', '실내', 2, 350, ['편한 복장'], 'E', 3),
+
+  // 2. 구기 (type 주로 C/A)
+  mk('soccer', '축구', '구기', '실외', 3, 650, ['축구화', '유니폼'], 'C', 5),
+  mk('futsal', '풋살', '구기', '실내·실외', 2, 600, ['풋살화'], 'C', 4),
+  mk('basketball', '농구', '구기', '실내·실외', 3, 650, ['농구화'], 'C', 5),
+  mk('basketball3', '3x3 농구', '구기', '실외', 2, 550, ['농구화'], 'C', 4),
+  mk('volleyball', '배구', '구기', '실내', 3, 500, ['운동화'], 'C', 4),
+  mk('beachvolley', '비치발리볼', '구기', '실외', 3, 600, ['운동복'], 'C', 4),
+  mk('baseball', '야구', '구기', '실외', 3, 450, ['글러브', '배트'], 'C', 3),
+  mk('softball', '소프트볼', '구기', '실외', 2, 400, ['글러브', '배트'], 'C', 3),
+  mk('teeball', '티볼', '구기', '실외', 1, 350, ['배트', '공'], 'C', 2),
+  mk('jokgu', '족구', '구기', '실외', 2, 450, ['운동화'], 'C', 3),
+  mk('sepak', '세팍타크로', '구기', '실내·실외', 4, 550, ['운동복'], 'D', 4),
+  mk('handball', '핸드볼', '구기', '실내', 3, 600, ['운동화'], 'C', 5),
+  mk('dodgeball', '피구', '구기', '실내·실외', 1, 450, ['운동복'], 'C', 3),
+  mk('rugby', '럭비', '구기', '실외', 4, 700, ['유니폼'], 'A', 5),
+  mk('flagfootball', '플래그 풋볼', '구기', '실외', 2, 550, ['플래그'], 'C', 4),
+  mk('fieldhockey', '필드하키', '구기', '실외', 3, 600, ['스틱'], 'C', 4),
+  mk('floorball', '플로어볼', '구기', '실내', 2, 500, ['스틱'], 'C', 4),
+  mk('lacrosse', '라크로스', '구기', '실외', 4, 650, ['스틱'], 'D', 5),
+  mk('cricket', '크리켓', '구기', '실외', 3, 400, ['배트', '공'], 'C', 3),
+  mk('waterpolo', '수구', '구기', '실내', 5, 700, ['수영복'], 'A', 5),
+
+  // 3. 라켓·정밀 (type 주로 A/D/B)
+  mk('tennis', '테니스', '라켓', '실외', 4, 550, ['라켓', '공'], 'A', 4),
+  mk('softtennis', '소프트테니스 (정구)', '라켓', '실외', 3, 500, ['라켓', '공'], 'A', 4),
+  mk('badminton', '배드민턴', '라켓', '실내', 2, 450, ['라켓', '셔틀콕'], 'C', 3),
+  mk('tabletennis', '탁구', '라켓', '실내', 2, 350, ['라켓', '공'], 'C', 3),
+  mk('squash', '스쿼시', '라켓', '실내', 3, 700, ['라켓', '공'], 'A', 5),
+  mk('racquetball', '라켓볼', '라켓', '실내', 3, 650, ['라켓', '공'], 'A', 4),
+  mk('pickleball', '피클볼', '라켓', '실내·실외', 1, 400, ['패들', '공'], 'C', 3),
+  mk('padel', '파델', '라켓', '실내·실외', 2, 500, ['패들', '공'], 'C', 4),
+  mk('golf', '골프', '라켓', '실외', 4, 350, ['클럽'], 'E', 2),
+  mk('screengolf', '스크린골프', '라켓', '실내', 2, 250, ['클럽(대여)'], 'E', 2),
+  mk('parkgolf', '파크골프', '라켓', '실외', 1, 250, ['클럽'], 'E', 2),
+  mk('gateball', '게이트볼', '라켓', '실외', 1, 250, ['스틱'], 'B', 2),
+  mk('bowling', '볼링', '라켓', '실내', 1, 250, ['신발(대여)'], 'E', 2),
+  mk('billiards', '당구', '라켓', '실내', 2, 150, ['큐(대여)'], 'E', 1),
+  mk('darts', '다트', '라켓', '실내', 1, 120, ['다트'], 'E', 1),
+  mk('archery', '양궁', '라켓', '실내·실외', 3, 200, ['활'], 'D', 2),
+  mk('gukgung', '국궁', '라켓', '실외', 3, 200, ['활'], 'D', 2),
+  mk('shooting', '사격', '라켓', '실내', 3, 150, ['장비(대여)'], 'D', 1),
+  mk('curling', '컬링', '라켓', '실내', 3, 300, ['장비(대여)'], 'D', 2),
+  mk('boccia', '보치아', '라켓', '실내', 1, 150, ['공'], 'C', 1),
+
+  // 4. 투기·무술·댄스 (type 주로 D/A/E)
+  mk('boxing', '복싱', '투기', '실내', 3, 700, ['글러브'], 'A', 5),
+  mk('kickboxing', '킥복싱', '투기', '실내', 3, 750, ['글러브'], 'A', 5),
+  mk('muaythai', '무에타이', '투기', '실내', 4, 750, ['글러브'], 'A', 5),
+  mk('jiujitsu', '주짓수', '투기', '실내', 4, 600, ['도복'], 'D', 4),
+  mk('judo', '유도', '투기', '실내', 4, 600, ['도복'], 'D', 4),
+  mk('taekwondo', '태권도', '투기', '실내', 2, 500, ['도복'], 'D', 4),
+  mk('hapkido', '합기도', '투기', '실내', 3, 500, ['도복'], 'D', 3),
+  mk('karate', '가라테', '투기', '실내', 3, 550, ['도복'], 'D', 4),
+  mk('kendo', '검도', '투기', '실내', 3, 500, ['죽도', '호구'], 'D', 4),
+  mk('fencing', '펜싱', '투기', '실내', 4, 500, ['장비(대여)'], 'D', 4),
+  mk('wrestling', '레슬링', '투기', '실내', 4, 650, ['운동복'], 'A', 5),
+  mk('ssireum', '씨름', '투기', '실내·실외', 3, 550, ['샅바'], 'A', 4),
+  mk('mma', '종합격투기 (MMA)', '투기', '실내', 5, 800, ['글러브'], 'A', 5),
+  mk('taekkyeon', '택견', '투기', '실내·실외', 2, 400, ['편한 복장'], 'E', 3),
+  mk('wushu', '우슈·쿵푸', '투기', '실내', 4, 550, ['도복'], 'D', 4),
+  mk('capoeira', '카포에라', '투기', '실내·실외', 3, 600, ['편한 복장'], 'E', 4),
+  mk('dancesport', '댄스스포츠', '투기', '실내', 2, 400, ['편한 복장'], 'E', 3),
+  mk('zumba', '줌바', '투기', '실내', 2, 500, ['운동복'], 'E', 4),
+  mk('poledance', '폴댄스', '투기', '실내', 3, 450, ['운동복'], 'E', 3),
+  mk('breaking', '브레이킹 (비보잉)', '투기', '실내', 4, 600, ['편한 복장'], 'E', 4),
+
+  // 5. 아웃도어·수상·동계·익스트림 (type 주로 E/A/D)
+  mk('swimming', '수영', '아웃도어', '실내', 3, 600, ['수영복', '수경'], 'B', 4),
+  mk('freediving', '프리다이빙', '아웃도어', '실내·실외', 4, 400, ['장비'], 'E', 3),
+  mk('scuba', '스쿠버다이빙', '아웃도어', '실외', 3, 350, ['장비(대여)'], 'E', 2),
+  mk('surfing', '서핑', '아웃도어', '실외', 4, 500, ['보드(대여)'], 'E', 4),
+  mk('windsurf', '윈드서핑', '아웃도어', '실외', 4, 500, ['보드(대여)'], 'E', 4),
+  mk('sup', '패들보드 (SUP)', '아웃도어', '실외', 2, 400, ['보드(대여)'], 'E', 3),
+  mk('kayak', '카약·카누', '아웃도어', '실외', 2, 450, ['장비(대여)'], 'E', 3),
+  mk('rafting', '래프팅', '아웃도어', '실외', 2, 500, ['장비(대여)'], 'C', 4),
+  mk('wakeboard', '수상스키·웨이크보드', '아웃도어', '실외', 4, 500, ['장비(대여)'], 'A', 4),
+  mk('yacht', '요트 (세일링)', '아웃도어', '실외', 3, 300, ['장비(대여)'], 'E', 2),
+  mk('roadcycle', '로드 사이클', '아웃도어', '실외', 3, 600, ['자전거', '헬멧'], 'A', 4),
+  mk('mtb', '산악자전거 (MTB)', '아웃도어', '실외', 4, 650, ['자전거', '헬멧'], 'A', 5),
+  mk('bmx', 'BMX', '아웃도어', '실외', 4, 550, ['자전거', '헬멧'], 'A', 4),
+  mk('hiking', '등산 (트레킹)', '아웃도어', '실외', 2, 500, ['등산화'], 'E', 3),
+  mk('climbing', '스포츠 클라이밍', '아웃도어', '실내·실외', 3, 500, ['암벽화', '초크'], 'D', 4),
+  mk('ski', '스키', '아웃도어', '실외', 3, 500, ['장비(대여)'], 'E', 4),
+  mk('snowboard', '스노보드', '아웃도어', '실외', 3, 500, ['장비(대여)'], 'E', 4),
+  mk('skating', '아이스스케이팅', '아웃도어', '실내', 3, 450, ['스케이트(대여)'], 'E', 3),
+  mk('icehockey', '아이스하키', '아웃도어', '실내', 4, 700, ['장비'], 'A', 5),
+  mk('inline', '인라인·스케이트보드', '아웃도어', '실외', 2, 450, ['보드/인라인'], 'E', 3),
 ]
 
-export const categories = ['전체', ...new Set(sports.map((s) => s.category))]
+// 카테고리 목록(DISCOVER 필터용)
+export const categories = ['전체', ...Array.from(new Set(sports.map((s) => s.category)))]
 
-// 성향 테스트 5문항. 각 선택지는 추천 점수 계산에 쓰이는 값을 가진다.
-export const questions = [
-  {
-    id: 'place',
-    text: '운동은 주로 어디서 하고 싶나요?',
-    options: [
-      { label: '실내에서', value: 'indoor' },
-      { label: '야외에서', value: 'outdoor' },
-      { label: '상관없어요', value: 'both' },
-    ],
-  },
-  {
-    id: 'social',
-    text: '혼자 vs 함께, 어느 쪽이 좋나요?',
-    options: [
-      { label: '혼자 집중', value: 'solo' },
-      { label: '여럿이 함께', value: 'team' },
-      { label: '둘 다 좋아요', value: 'both' },
-    ],
-  },
-  {
-    id: 'intensity',
-    text: '원하는 운동 강도는?',
-    options: [
-      { label: '가볍게 (낮음)', value: 2 },
-      { label: '적당히 (보통)', value: 3 },
-      { label: '빡세게 (높음)', value: 5 },
-    ],
-  },
-  {
-    id: 'difficulty',
-    text: '배우기 난이도는 어느 정도가 좋나요?',
-    options: [
-      { label: '쉽게 시작', value: 1 },
-      { label: '적당한 도전', value: 3 },
-      { label: '어려워도 OK', value: 4 },
-    ],
-  },
-  {
-    id: 'budget',
-    text: '장비·비용 부담은 어느 정도까지?',
-    options: [
-      { label: '최소한으로', value: 'low' },
-      { label: '적당히', value: 'mid' },
-      { label: '상관없어요', value: 'high' },
-    ],
-  },
-]
-
-// 답변(answers: {place, social, intensity, difficulty, budget})을 받아
-// 각 종목과의 적합도 점수를 매기고 상위 N개를 반환한다.
-export function recommend(sports, answers, topN = 3) {
-  const budgetRank = { low: 1, mid: 2, high: 3 }
-
-  const scored = sports.map((s) => {
-    const t = s.traits
-    let score = 0
-
-    // 장소: 일치 +2, both면 +1
-    if (answers.place === 'both' || t.place === 'both') score += 1
-    if (t.place === answers.place) score += 2
-
-    // 함께/혼자: 일치 +2, both면 +1
-    if (answers.social === 'both' || t.social === 'both') score += 1
-    if (t.social === answers.social) score += 2
-
-    // 강도: 가까울수록 높은 점수 (차이 0~4 → 3~ -1)
-    score += 3 - Math.abs(t.intensity - answers.intensity)
-
-    // 난이도: 가까울수록 높은 점수
-    score += 3 - Math.abs(t.difficulty - answers.difficulty)
-
-    // 예산: 사용자가 감당 가능한 범위 이내면 +2, 넘으면 감점
-    const diff = budgetRank[t.budget] - budgetRank[answers.budget]
-    score += diff <= 0 ? 2 : -diff
-
-    return { ...s, score }
-  })
-
-  return scored.sort((a, b) => b.score - a.score).slice(0, topN)
+// 성향 유형(A~E)에 맞는 추천 종목 3개 뽑기 (다양성 위해 카테고리 섞어서)
+export function recommendByType(typeKey, n = 3) {
+  const matched = sports.filter((s) => s.type === typeKey)
+  const pool = matched.length >= n ? matched : sports
+  // 간단히 섞어서 상위 n개
+  const shuffled = [...pool].sort(() => Math.random() - 0.5)
+  const picked = []
+  const usedCat = new Set()
+  for (const s of shuffled) {
+    if (picked.length >= n) break
+    if (!usedCat.has(s.category) || picked.length >= Math.min(n, 2)) {
+      picked.push(s); usedCat.add(s.category)
+    }
+  }
+  while (picked.length < n && shuffled.length) {
+    const s = shuffled.shift()
+    if (s && !picked.includes(s)) picked.push(s)
+  }
+  return picked.slice(0, n)
 }

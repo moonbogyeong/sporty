@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchPlaces, fetchSports, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
+import { fetchPlaces, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
 import { questions, profiles, conditionQuestions } from './data/quiz.js'
+import { sports as sportsCatalog, categories as sportCategories, recommendByType } from './data/sports.js'
 
 const SPORT_CATEGORIES = [
   { icon: '🏄', name: '수상 스포츠', sub: '서핑 · 패들보드 · 카약' },
@@ -18,8 +19,8 @@ const TYPE_REASON = {
   D: '기술을 배우며 실력이 느는 걸 즐기는 성향과 잘 맞아요',
   E: '분위기와 새로운 경험을 중시하는 성향과 잘 맞아요',
 }
-function recommendReason(profileKey, sub) {
-  return `${TYPE_REASON[profileKey] || '당신의 성향과 잘 맞는 종목이에요'} (${sub})`
+function recommendReason(profileKey) {
+  return TYPE_REASON[profileKey] || '당신의 성향과 잘 맞는 종목이에요'
 }
 
 // 생활조건 값을 한국어 라벨로 (결과 화면에 "내 조건" 요약 표시용)
@@ -52,8 +53,9 @@ const REGION_COORDS = {
 export default function App() {
   const [page, setPage] = useState('home')
   const [places, setPlaces] = useState([])
-  const [sports, setSports] = useState([])         // DISCOVER용 종목 목록
   const [selectedSport, setSelectedSport] = useState(null) // 종목 상세
+  const [discoverCat, setDiscoverCat] = useState('전체')    // DISCOVER 카테고리 필터
+  const [recommendedSports, setRecommendedSports] = useState([]) // 진단 추천 종목(카탈로그 기반)
 
   // 진단 상태 (성향 6문항 + 조건 3문항 = 총 9문항)
   const allQuestions = useMemo(
@@ -79,12 +81,13 @@ export default function App() {
       .then(setPlaces)
       .catch(() => setToast('체험 정보를 불러오지 못했습니다.'))
       .finally(() => setPlacesLoading(false))
-    fetchSports().then(setSports).catch(() => {})
+
 
     // 공유 링크(?result=A)로 들어온 경우 해당 결과 화면을 바로 연다
     const shared = new URLSearchParams(window.location.search).get('result')
     if (shared && ['A', 'B', 'C', 'D', 'E'].includes(shared)) {
       setProfileKey(shared)
+      setRecommendedSports(recommendByType(shared, 3))
       setPage('result')
     }
 
@@ -124,6 +127,7 @@ export default function App() {
     conditionQuestions.forEach((c, i) => { cond[c.id] = answers[questions.length + i] })
     setProfileKey(top)
     setConditions(cond)
+    setRecommendedSports(recommendByType(top, 3))
     putSave('profile', { key: top, conditions: cond })
       .then(() => showToast('진단 결과를 저장했어요. 마이페이지에서 다시 볼 수 있어요.'))
       .catch(() => {})
@@ -286,7 +290,14 @@ export default function App() {
           <section className="page active">
             <div className="eyebrow">DISCOVER</div>
             <h1>다양한 스포츠<br />종목 둘러보기</h1>
-            <p>관심 가는 종목을 눌러 난이도·칼로리·장비를 확인해 보세요.</p>
+            <p>100가지 종목을 카테고리별로 둘러보고, 눌러서 입문 난이도·장비·비용을 확인해 보세요.</p>
+            {!selectedSport && (
+              <div className="filters" style={{ marginTop: 10 }}>
+                {sportCategories.map((c) => (
+                  <button key={c} className={`filter ${discoverCat === c ? 'active' : ''}`} onClick={() => setDiscoverCat(c)}>{c}</button>
+                ))}
+              </div>
+            )}
             {selectedSport ? (
               <div className="panel" style={{ marginTop: 14 }}>
                 <div className="row">
@@ -305,14 +316,15 @@ export default function App() {
               </div>
             ) : (
               <div className="grid2" style={{ marginTop: 14 }}>
-                {sports.map((s) => (
-                  <div className="sport-card" key={s.id} onClick={() => setSelectedSport(s)}>
-                    <strong>{s.name}</strong>
-                    <small>{s.category} · {s.indoorOutdoor}</small>
-                    <small style={{ color: '#9abf4b', marginTop: 6 }}>난이도 {'★'.repeat(s.difficulty)}</small>
-                  </div>
-                ))}
-                {sports.length === 0 && <div className="panel saved-empty" style={{ gridColumn: '1 / -1' }}>종목 정보를 불러오는 중이에요...</div>}
+                {sportsCatalog
+                  .filter((s) => discoverCat === '전체' || s.category === discoverCat)
+                  .map((s) => (
+                    <div className="sport-card" key={s.id} onClick={() => setSelectedSport(s)}>
+                      <strong>{s.name}</strong>
+                      <small>{s.category} · {s.indoorOutdoor}</small>
+                      <small style={{ color: '#9abf4b', marginTop: 6 }}>난이도 {'★'.repeat(s.difficulty)}</small>
+                    </div>
+                  ))}
               </div>
             )}
             <div className="promo" style={{ marginTop: 14 }}>
@@ -365,16 +377,22 @@ export default function App() {
             )}
             <div className="section-head"><h2>이런 스포츠를 추천해요</h2><span>FOR YOU</span></div>
             <div className="sport-list">
-              {profile.sports.map(([emoji, name, sub], i) => (
-                <div className="recommend" key={name} style={{ alignItems: 'flex-start' }}>
-                  <div className="emoji">{emoji}</div>
+              {(recommendedSports.length ? recommendedSports : []).map((s, i) => (
+                <div
+                  className="recommend"
+                  key={s.id}
+                  style={{ alignItems: 'flex-start', cursor: 'pointer' }}
+                  onClick={() => { setSelectedSport(s); setPage('discover') }}
+                >
+                  <div className="emoji">{i + 1}</div>
                   <div>
-                    <strong>{i + 1}순위 · {name}</strong>
-                    <small>{sub}</small>
+                    <strong>{s.name}</strong>
+                    <small>{s.category} · {s.indoorOutdoor} · 난이도 {'★'.repeat(s.difficulty)}</small>
                     <small style={{ color: '#5f6b50', marginTop: 6, display: 'block' }}>
-                      💡 {recommendReason(profileKey, sub)}
+                      💡 {recommendReason(profileKey)}
                     </small>
                   </div>
+                  <span style={{ marginLeft: 'auto', color: '#9abf4b' }}>자세히 ↗</span>
                 </div>
               ))}
             </div>
