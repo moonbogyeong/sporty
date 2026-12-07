@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchPlaces, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
+import { fetchPlaces, fetchSports, fetchSaves, putSave, deleteSave, usingBackend } from './api.js'
 import { questions, profiles, conditionQuestions } from './data/quiz.js'
 
 const SPORT_CATEGORIES = [
@@ -21,12 +21,26 @@ const TYPE_REASON = {
 function recommendReason(profileKey, sub) {
   return `${TYPE_REASON[profileKey] || '당신의 성향과 잘 맞는 종목이에요'} (${sub})`
 }
+
+// 생활조건 값을 한국어 라벨로 (결과 화면에 "내 조건" 요약 표시용)
+const COND_LABEL = {
+  place: { indoor: '실내 선호', outdoor: '야외 선호', any: '장소 무관' },
+  budget: { low: '저예산', mid: '적당한 비용', any: '비용 무관' },
+  time: { evening: '평일 저녁', weekend: '주말', any: '시간 유연' },
+}
+function conditionLabels(conditions) {
+  return ['place', 'budget', 'time']
+    .map((k) => COND_LABEL[k]?.[conditions[k]])
+    .filter(Boolean)
+}
 // 사용자가 직접 고르는 지역 (GPS 자동 감지 안 함 → 위치 자동 노출 없음)
 const REGIONS = ['지역 선택', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
 
 export default function App() {
   const [page, setPage] = useState('home')
   const [places, setPlaces] = useState([])
+  const [sports, setSports] = useState([])         // DISCOVER용 종목 목록
+  const [selectedSport, setSelectedSport] = useState(null) // 종목 상세
 
   // 진단 상태 (성향 6문항 + 조건 3문항 = 총 9문항)
   const allQuestions = useMemo(
@@ -52,6 +66,7 @@ export default function App() {
       .then(setPlaces)
       .catch(() => setToast('체험 정보를 불러오지 못했습니다.'))
       .finally(() => setPlacesLoading(false))
+    fetchSports().then(setSports).catch(() => {})
 
     // 공유 링크(?result=A)로 들어온 경우 해당 결과 화면을 바로 연다
     const shared = new URLSearchParams(window.location.search).get('result')
@@ -189,10 +204,10 @@ export default function App() {
               <div className="hero-mark">S</div>
             </div>
 
-            <div className="section-head"><h2>새로운 스포츠 발견</h2><span>EXPLORE MORE ↗</span></div>
+            <div className="section-head"><h2>새로운 스포츠 발견</h2><span onClick={() => setPage('discover')} style={{ cursor: 'pointer' }}>종목 전체 보기 ↗</span></div>
             <div className="grid2">
               {SPORT_CATEGORIES.map((c, i) => (
-                <div className="sport-card" key={c.name} onClick={() => exploreCat(c.name)}>
+                <div className="sport-card" key={c.name} onClick={() => setPage('discover')}>
                   {i === 0 && <span className="tag">TRY NEW</span>}
                   <div className="sport-icon">{c.icon}</div>
                   <strong>{c.name}</strong>
@@ -212,6 +227,45 @@ export default function App() {
               <div className="type-row"><b>02&nbsp; FIND MY SPORT</b><span>성향과 조건에 맞는 운동 추천</span></div>
               <div className="type-row"><b>03&nbsp; EXPERIENCE</b><span>시설·강습·원데이 클래스 탐색</span></div>
               <div className="type-row"><b>04&nbsp; CONNECT</b><span>공식 예약 및 체험 페이지 연결</span></div>
+            </div>
+          </section>
+        )}
+
+        {/* DISCOVER 종목 탐색 */}
+        {page === 'discover' && (
+          <section className="page active">
+            <div className="eyebrow">DISCOVER</div>
+            <h1>다양한 스포츠<br />종목 둘러보기</h1>
+            <p>관심 가는 종목을 눌러 난이도·칼로리·장비를 확인해 보세요.</p>
+            {selectedSport ? (
+              <div className="panel" style={{ marginTop: 14 }}>
+                <div className="row">
+                  <h2 style={{ margin: 0 }}>{selectedSport.name}</h2>
+                  <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => setSelectedSport(null)}>← 목록</button>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0' }}>
+                  <span className="pill">{selectedSport.category}</span>
+                  <span className="pill">{selectedSport.indoorOutdoor}</span>
+                </div>
+                <div className="type-row"><b>난이도</b><span>{'★'.repeat(selectedSport.difficulty)}{'☆'.repeat(5 - selectedSport.difficulty)}</span></div>
+                <div className="type-row"><b>시간당 칼로리</b><span>{selectedSport.caloriesPerHour} kcal</span></div>
+                <div className="type-row"><b>필요 장비</b><span>{(selectedSport.equipment || []).join(', ')}</span></div>
+              </div>
+            ) : (
+              <div className="grid2" style={{ marginTop: 14 }}>
+                {sports.map((s) => (
+                  <div className="sport-card" key={s.id} onClick={() => setSelectedSport(s)}>
+                    <strong>{s.name}</strong>
+                    <small>{s.category} · {s.indoorOutdoor}</small>
+                    <small style={{ color: '#9abf4b', marginTop: 6 }}>난이도 {'★'.repeat(s.difficulty)}</small>
+                  </div>
+                ))}
+                {sports.length === 0 && <div className="panel saved-empty" style={{ gridColumn: '1 / -1' }}>종목 정보를 불러오는 중이에요...</div>}
+              </div>
+            )}
+            <div className="promo" style={{ marginTop: 14 }}>
+              <div><strong>어떤 종목이 나에게 맞을까?</strong><p>성향 진단으로 맞춤 추천을 받아보세요.</p></div>
+              <button className="secondary" onClick={() => startQuiz()}>진단하기</button>
             </div>
           </section>
         )}
@@ -250,6 +304,13 @@ export default function App() {
             <div className="result-bubble">{profile.emoji}</div>
             <div className="result-title">{profile.name}</div>
             <p>{profile.desc}</p>
+            {conditionLabels(conditions).length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                {conditionLabels(conditions).map((label) => (
+                  <span className="pill" key={label}>✓ {label}</span>
+                ))}
+              </div>
+            )}
             <div className="section-head"><h2>이런 스포츠를 추천해요</h2><span>FOR YOU</span></div>
             <div className="sport-list">
               {profile.sports.map(([emoji, name, sub], i) => (
