@@ -266,3 +266,15 @@ html { scroll-behavior: smooth; }
 .option2.selected .opt-badge { background: var(--lime); color: var(--ink); }
 .opt-text { flex: 1; }
 .opt-check { color: #7fb800; font-weight: 900; font-size: 16px; }
+
+/* ===== 카테고리 색상 배지 (종목 아이콘 대체) ===== */
+.sc2-badge {
+  font-size: 12px; font-weight: 900; letter-spacing: -.3px;
+  padding: 7px 12px; border-radius: 10px; white-space: nowrap;
+}
+/* 종목 카드 왼쪽에 카테고리 색 띠 */
+.sport-card2 { position: relative; overflow: hidden; }
+.sport-card2::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  background: var(--cat-color, var(--lime));
+}

@@ -12,9 +12,15 @@ const SPORT_CATEGORIES = [
 ]
 const FILTERS = ['전체', '강습', '원데이 클래스', '대관']
 
-// 카테고리별 기본 아이콘 (종목 카드·상세에 표시)
-const CAT_EMOJI = { 피트니스: '🏋️', 구기: '🏀', 라켓: '🎾', 투기: '🥊', 아웃도어: '🏔️' }
-const catEmoji = (cat) => CAT_EMOJI[cat] || '🏃'
+// 카테고리별 색상 체계 (종목 아이콘을 색 블록으로 구분 — 종목마다 다른 그림 대신)
+const CAT_STYLE = {
+  피트니스: { bg: '#eaf6d6', fg: '#5a8a00', label: '피트' },
+  구기:     { bg: '#ffe6d6', fg: '#c2561f', label: '구기' },
+  라켓:     { bg: '#e0f0ff', fg: '#2b5fb3', label: '라켓' },
+  투기:     { bg: '#ffe0e6', fg: '#c2325a', label: '투기' },
+  아웃도어: { bg: '#e0f3ec', fg: '#1f8a66', label: '아웃' },
+}
+const catStyle = (cat) => CAT_STYLE[cat] || { bg: '#eee', fg: '#666', label: cat?.[0] || '?' }
 
 // 유형(A~E)별 "왜 이 종목이 추천되는지" 이유 문장
 const TYPE_REASON = {
@@ -373,7 +379,10 @@ export default function App() {
             {selectedSport ? (
               <div className="detail-card">
                 <div className="row">
-                  <h2 style={{ margin: 0 }}>{catEmoji(selectedSport.category)} {selectedSport.name}</h2>
+                  <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="sc2-badge" style={{ background: catStyle(selectedSport.category).bg, color: catStyle(selectedSport.category).fg }}>{catStyle(selectedSport.category).label}</span>
+                    {selectedSport.name}
+                  </h2>
                   <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => setSelectedSport(null)}>← 목록</button>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '12px 0 18px' }}>
@@ -436,9 +445,9 @@ export default function App() {
                 {sportsCatalog
                   .filter((s) => discoverCat === '전체' || s.category === discoverCat)
                   .map((s) => (
-                    <button className="sport-card2" key={s.id} onClick={() => setSelectedSport(s)}>
+                    <button className="sport-card2" key={s.id} style={{ '--cat-color': catStyle(s.category).fg }} onClick={() => setSelectedSport(s)}>
                       <div className="sc2-top">
-                        <span className="sc2-emoji">{catEmoji(s.category)}</span>
+                        <span className="sc2-badge" style={{ background: catStyle(s.category).bg, color: catStyle(s.category).fg }}>{catStyle(s.category).label}</span>
                         <span className="sc2-io">{s.indoorOutdoor}</span>
                       </div>
                       <strong className="sc2-name">{s.name}</strong>
