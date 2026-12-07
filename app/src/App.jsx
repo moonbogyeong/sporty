@@ -332,12 +332,23 @@ export default function App() {
               <div className="panel saved-empty">아직 투표가 없어요. 종목 탐색에서 좋아하는 종목에 투표해 보세요!</div>
             )}
 
-            <div className="section-head"><h2>SPORTY는 이렇게 시작해요</h2></div>
-            <div className="panel">
-              <div className="type-row"><b>01&nbsp; DISCOVER</b><span>다양한 스포츠 종목 발견</span></div>
-              <div className="type-row"><b>02&nbsp; FIND MY SPORT</b><span>성향과 조건에 맞는 운동 추천</span></div>
-              <div className="type-row"><b>03&nbsp; EXPERIENCE</b><span>시설·강습·원데이 클래스 탐색</span></div>
-              <div className="type-row"><b>04&nbsp; CONNECT</b><span>공식 예약 및 체험 페이지 연결</span></div>
+            <div className="section-head"><h2>SPORTY는 이렇게 써요</h2></div>
+            <div className="steps">
+              {[
+                ['01', 'DISCOVER', '100가지 스포츠 종목을 둘러봐요', '🔍'],
+                ['02', 'FIND MY SPORT', '성향·조건 진단으로 맞춤 추천받아요', '🎯'],
+                ['03', 'SAVE', '관심 종목을 저장해 두고 다시 봐요', '⭐'],
+                ['04', 'VOTE', '좋아하는 종목에 투표하고 순위를 봐요', '👍'],
+              ].map(([no, title, desc, emoji]) => (
+                <div className="step-card" key={no}>
+                  <div className="step-top">
+                    <span className="step-emoji">{emoji}</span>
+                    <span className="step-badge">{no}</span>
+                  </div>
+                  <strong className="step-name">{title}</strong>
+                  <span className="step-sub">{desc}</span>
+                </div>
+              ))}
             </div>
           </section>
         )}

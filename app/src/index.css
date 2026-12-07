@@ -168,3 +168,44 @@ html { scroll-behavior: smooth; }
 .rank-name { font-weight: 800; }
 .rank-meta { font-size: 11px; color: var(--muted); }
 .rank-votes { margin-left: auto; font-weight: 800; color: #6f7a5f; font-size: 13px; }
+
+/* ===== 사용 안내 4단계 카드 (v3) ===== */
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.step-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 16px;
+  padding: 14px; display: flex; flex-direction: column; gap: 2px;
+  box-shadow: 0 2px 10px rgba(31,40,25,.04);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.step-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(31,40,25,.08); }
+.step-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.step-emoji { font-size: 22px; }
+.step-badge {
+  font-size: 11px; font-weight: 900; color: var(--ink);
+  background: var(--lime); border-radius: 8px; padding: 2px 8px;
+}
+.step-name { font-size: 13px; font-weight: 900; letter-spacing: -.2px; color: var(--ink); }
+.step-sub { font-size: 11px; color: var(--muted); line-height: 1.45; }
+
+/* ===== 인기 순위 간격 보정 ===== */
+.rank-item { gap: 12px; }
+.rank-name { font-size: 14px; }
+.rank-meta { margin-left: 2px; }
+
+/* ===== 전반 여백·타이포 다듬기 ===== */
+.section-head { margin: 30px 0 14px; }
+.section-head h2 { font-size: 20px; }
+.hero { margin-bottom: 4px; }
+.promo { border-radius: 16px; }
+.promo strong { letter-spacing: -.3px; }
+
+/* 종목 카드 그리드 살짝 더 촘촘 + 이름 두 줄 대비 */
+.sport-card { min-height: 112px; justify-content: space-between; }
+.sport-card strong { font-size: 15px; line-height: 1.3; }
+.sport-card small { line-height: 1.4; }
+
+/* 하단 네비 아이콘 선명하게 */
+.nav-btn.active b { box-shadow: 0 3px 8px rgba(155,207,46,.4); }
+
+/* 스크롤바 숨김(모바일 느낌) */
+.filters::-webkit-scrollbar { display: none; }
