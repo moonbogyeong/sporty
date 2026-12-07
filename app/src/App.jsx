@@ -44,10 +44,14 @@ export default function App() {
   const [term, setTerm] = useState('')
   const [saved, setSaved] = useState([]) // 저장된 체험 id 목록
   const [toast, setToast] = useState('')
+  const [placesLoading, setPlacesLoading] = useState(true)
 
   // 처음 로드: 체험 목록 + 내 저장(진단결과/관심체험) 불러오기
   useEffect(() => {
-    fetchPlaces().then(setPlaces).catch(() => setToast('체험 정보를 불러오지 못했습니다.'))
+    fetchPlaces()
+      .then(setPlaces)
+      .catch(() => setToast('체험 정보를 불러오지 못했습니다.'))
+      .finally(() => setPlacesLoading(false))
 
     // 공유 링크(?result=A)로 들어온 경우 해당 결과 화면을 바로 연다
     const shared = new URLSearchParams(window.location.search).get('result')
@@ -92,7 +96,9 @@ export default function App() {
     conditionQuestions.forEach((c, i) => { cond[c.id] = answers[questions.length + i] })
     setProfileKey(top)
     setConditions(cond)
-    putSave('profile', { key: top, conditions: cond }).catch(() => {})
+    putSave('profile', { key: top, conditions: cond })
+      .then(() => showToast('진단 결과를 저장했어요. 마이페이지에서 다시 볼 수 있어요.'))
+      .catch(() => {})
     setPage('result')
   }
   function prevQuestion() {
@@ -141,6 +147,7 @@ export default function App() {
     setTerm(cat.includes('라켓') ? '라켓' : cat.includes('수상') ? '수상' : cat.includes('아웃') ? '클라이밍' : '필라테스')
     setFilter('전체')
     setPage('experience')
+    if (region === '지역 선택') showToast('지역을 선택하면 그 지역 공공시설만 볼 수 있어요.')
   }
 
   const profile = profileKey ? profiles[profileKey] : null
@@ -315,7 +322,9 @@ export default function App() {
             <div className="row" style={{ margin: '4px 0 12px' }}>
               <b style={{ fontSize: 12 }}>공공 체육시설</b><span className="pill">공식 정보 연결</span>
             </div>
-            {visiblePlaces.length ? (
+            {placesLoading ? (
+              <div className="panel saved-empty">공공시설 정보를 불러오는 중이에요...</div>
+            ) : visiblePlaces.length ? (
               visiblePlaces.map((p) => (
                 <div className="place" key={p.id}>
                   <div className="place-top">
@@ -369,6 +378,10 @@ export default function App() {
                 <div className="recommend" style={{ marginBottom: 8 }} key={p.id}>
                   <div className="emoji">{p.emoji}</div>
                   <div><strong>{p.name}</strong><small>{p.region} · {p.price}</small></div>
+                  <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+                    {p.link && <a className="link-btn" style={{ textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 ↗</a>}
+                    <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>해제</button>
+                  </div>
                 </div>
               ))
             ) : (
