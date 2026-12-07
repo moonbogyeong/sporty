@@ -123,13 +123,15 @@ export default function App() {
 
   // --- 체험 ---
   const visiblePlaces = useMemo(() => {
-    const t = term.toLowerCase()
-    return places.filter(
-      (p) =>
-        (region === '지역 선택' || p.region === region) &&
-        (filter === '전체' || p.kind === filter || p.type === filter) &&
-        [p.name, p.sport, p.kind, p.type, p.region].join(' ').toLowerCase().includes(t)
-    )
+    const t = term.trim().toLowerCase()
+    return places.filter((p) => {
+      const regionOk = region === '지역 선택' || p.region === region
+      const filterOk = filter === '전체' || p.type === filter || p.kind === filter
+      const haystack = [p.name, p.sport, p.kind, p.type, p.region, p.operator]
+        .filter(Boolean).join(' ').toLowerCase()
+      const termOk = t === '' || haystack.includes(t)
+      return regionOk && filterOk && termOk
+    })
   }, [places, filter, term, region])
 
   function savePlace(id) {
@@ -404,7 +406,19 @@ export default function App() {
                 </div>
               ))
             ) : (
-              <div className="panel saved-empty">검색 결과가 없어요.<br />다른 종목으로 검색해 보세요.</div>
+              <div className="panel saved-empty">
+                {region === '지역 선택'
+                  ? '조건에 맞는 시설이 없어요. 위에서 지역을 선택하거나 검색어를 지워 보세요.'
+                  : `${region} 지역에 "${term || filter}" 조건의 시설이 없어요. 다른 지역·종목으로 바꿔 보세요.`}
+                <br />
+                <button
+                  className="secondary"
+                  style={{ marginTop: 12 }}
+                  onClick={() => { setTerm(''); setFilter('전체'); setRegion('지역 선택') }}
+                >
+                  필터 초기화
+                </button>
+              </div>
             )}
             <p className="note">전국 공공 체육시설(국민체육센터·청소년수련관·구민체육센터 등)의 유형별 안내입니다. 구체적인 지점·운영시간·요금·예약은 공공데이터포털(data.go.kr) 및 각 지자체 공식 페이지에서 확인하세요. 종목·운영 여부는 시설마다 다를 수 있습니다.</p>
           </section>
