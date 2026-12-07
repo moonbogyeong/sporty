@@ -9,6 +9,18 @@ const SPORT_CATEGORIES = [
   { icon: '🏋️', name: '피트니스', sub: '헬스 · 필라테스 · 요가' },
 ]
 const FILTERS = ['전체', '강습', '원데이 클래스', '대관']
+
+// 유형(A~E)별 "왜 이 종목이 추천되는지" 이유 문장
+const TYPE_REASON = {
+  A: '목표를 세우고 기록으로 성취감을 느끼는 성향과 잘 맞아요',
+  B: '나만의 속도로 꾸준히 이어가기 좋은 성향과 잘 맞아요',
+  C: '다른 사람과 함께할 때 즐거운 성향과 잘 맞아요',
+  D: '기술을 배우며 실력이 느는 걸 즐기는 성향과 잘 맞아요',
+  E: '분위기와 새로운 경험을 중시하는 성향과 잘 맞아요',
+}
+function recommendReason(profileKey, sub) {
+  return `${TYPE_REASON[profileKey] || '당신의 성향과 잘 맞는 종목이에요'} (${sub})`
+}
 // 사용자가 직접 고르는 지역 (GPS 자동 감지 안 함 → 위치 자동 노출 없음)
 const REGIONS = ['지역 선택', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
 
@@ -36,6 +48,14 @@ export default function App() {
   // 처음 로드: 체험 목록 + 내 저장(진단결과/관심체험) 불러오기
   useEffect(() => {
     fetchPlaces().then(setPlaces).catch(() => setToast('체험 정보를 불러오지 못했습니다.'))
+
+    // 공유 링크(?result=A)로 들어온 경우 해당 결과 화면을 바로 연다
+    const shared = new URLSearchParams(window.location.search).get('result')
+    if (shared && ['A', 'B', 'C', 'D', 'E'].includes(shared)) {
+      setProfileKey(shared)
+      setPage('result')
+    }
+
     fetchSaves()
       .then((items) => {
         const profileItem = items.find((x) => x.sk === 'profile')
@@ -102,6 +122,19 @@ export default function App() {
       setSaved([...saved, id])
       putSave(`place#${id}`, place || { id }).catch(() => {})
       showToast('관심 체험에 저장했어요.')
+    }
+  }
+  // 결과를 URL로 공유 (로그인 없이 다른 기기에서도 같은 결과 열람 가능)
+  function shareResult() {
+    if (!profileKey) return
+    const url = `${window.location.origin}${window.location.pathname}?result=${profileKey}`
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(
+        () => showToast('결과 링크를 복사했어요. 친구에게 공유해 보세요!'),
+        () => showToast(url)
+      )
+    } else {
+      showToast(url)
     }
   }
   function exploreCat(cat) {
@@ -212,14 +245,28 @@ export default function App() {
             <p>{profile.desc}</p>
             <div className="section-head"><h2>이런 스포츠를 추천해요</h2><span>FOR YOU</span></div>
             <div className="sport-list">
-              {profile.sports.map(([emoji, name, sub]) => (
-                <div className="recommend" key={name}>
+              {profile.sports.map(([emoji, name, sub], i) => (
+                <div className="recommend" key={name} style={{ alignItems: 'flex-start' }}>
                   <div className="emoji">{emoji}</div>
-                  <div><strong>{name}</strong><small>{sub}</small></div>
-                  <span style={{ marginLeft: 'auto', color: '#9abf4b' }}>↗</span>
+                  <div>
+                    <strong>{i + 1}순위 · {name}</strong>
+                    <small>{sub}</small>
+                    <small style={{ color: '#5f6b50', marginTop: 6, display: 'block' }}>
+                      💡 {recommendReason(profileKey, sub)}
+                    </small>
+                  </div>
                 </div>
               ))}
             </div>
+
+            {/* 결과 공유 */}
+            <button
+              className="secondary"
+              style={{ width: '100%', marginTop: 14 }}
+              onClick={shareResult}
+            >
+              🔗 결과 링크 복사하기
+            </button>
 
             {/* 추천 종목을 실제로 해볼 수 있는 공공 체육시설 */}
             <div className="section-head"><h2>이 종목, 공공시설에서 시작하세요</h2><span>국가·지자체 운영</span></div>
