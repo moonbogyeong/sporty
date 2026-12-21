@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchPlaces, fetchSaves, putSave, deleteSave, fetchVotes, voteFor, usingBackend } from './api.js'
-import { quiz10 } from './data/quiz.js'
-import { sports as sportsCatalog, categories as sportCategories, recommendBy10Q, sportVideoUrl, SEASON_THEMES, currentSeason, themeSports, weatherSuggestion } from './data/sports.js'
+import { quiz7 } from './data/quiz.js'
+import { sports as sportsCatalog, categories as sportCategories, recommendBy7Q, sportVideoUrl, SEASON_THEMES, currentSeason, themeSports, weatherSuggestion } from './data/sports.js'
 import { fetchWeather } from './weather.js'
 import { seasonSpots } from './data/spots.js'
 
@@ -93,7 +93,7 @@ export default function App() {
   const [weather, setWeather] = useState(null)                    // 현재 날씨 { tempC, isRain } (날씨 테마용)
 
   // 진단: 7문항(전부 택1)
-  const allQuestions = useMemo(() => quiz10, [])
+  const allQuestions = useMemo(() => quiz7, [])
   const [qIndex, setQIndex] = useState(0)
   const [answers, setAnswers] = useState([])       // 인덱스별 선택 값(heal, solo, ...)
   const [recReason, setRecReason] = useState('')   // 결과 한 줄 이유
@@ -130,7 +130,7 @@ export default function App() {
           const saved = profileItem.payload || profileItem.data
           const ans = saved?.answers || null
           if (ans) {
-            const rec = recommendBy10Q(ans, 3)
+            const rec = recommendBy7Q(ans, 3)
             setRecommendedSports(rec.list)
             setRecReason(rec.reason)
             setHasResult(true)
@@ -151,7 +151,7 @@ export default function App() {
   // --- 진단 ---
   // 문항별 보기 노출 순서를 섞는다(Fisher–Yates). 보기의 '값(val)'은 그대로라 추천 로직에 영향 없음.
   function buildOptionOrders() {
-    return quiz10.map((item) => {
+    return quiz7.map((item) => {
       const order = item.a.map((_, i) => i)
       for (let i = order.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1))
@@ -175,8 +175,8 @@ export default function App() {
 
     // 마지막 문항 → 결과 계산 (7문항 답을 {q1..q7} 객체로)
     const ans = {}
-    quiz10.forEach((item, i) => { ans[item.id] = answers[i] })
-    const rec = recommendBy10Q(ans, 3)
+    quiz7.forEach((item, i) => { ans[item.id] = answers[i] })
+    const rec = recommendBy7Q(ans, 3)
     setRecommendedSports(rec.list)
     setRecReason(rec.reason)
     setHasResult(true)
@@ -577,7 +577,7 @@ export default function App() {
           <section className="page active">
             <div className="eyebrow">FIND MY SPORT</div>
             {(() => {
-              const isPart1 = qIndex < 6 // Q1~Q6 성향 / Q7~Q10 조건
+              const isPart1 = qIndex < 5 // Q1~Q5 성향 / Q6~Q7 조건
               const title = isPart1 ? ['어떤 운동이', '나와 맞을까요?'] : ['마지막으로', '강도·시간을 알려주세요']
               const sub = isPart1 ? '가장 끌리는 답을 가볍게 골라 주세요.' : '실제로 할 수 있는 운동을 추천해 드려요.'
               const badge = isPart1 ? ['pill--type', '🧭 성향'] : ['pill--cond', '📋 조건']

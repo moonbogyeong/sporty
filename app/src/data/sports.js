@@ -204,18 +204,12 @@ export function recommendBy7Q(answers = {}, n = 3) {
   // 비용(Q5)·강도(Q6) 같은 '생활조건'은 성향만큼 중요하다. 조건이 맞으면 크게 더하고,
   // 조건과 어긋나면(저비용 원하는데 비싸거나, 고른 강도대와 멀면) 감점해 상위 노출을 막는다.
   const q6Center = { lv12: 1.5, lv24: 3, lv45: 4.5 }[q6] // 사용자가 고른 강도대의 중심값
-  // 10문항에서 넘어온 보조 성향 답(q1b 무드 / q2b 사람 / q3b 배움). 같은 축을 한 번 더
-  // 물은 문항이라, 일치하면 추가 가점해 "두 문항이 같은 방향"일 때 그 태그를 더 강하게 반영한다.
-  const { q1b, q2b, q3b } = answers
   const scored = pool.map((s) => {
     const tags = sportTags(s)
     let score = 0
     if (q1 && tags.has(q1)) score += 3   // 무드(가장 중요)
     if (q2 && tags.has(q2)) score += 2   // 사람
     if (q3 && tags.has(q3)) score += 2   // 배움
-    if (q1b && tags.has(q1b)) score += 2 // 무드 보강 문항(Q4)
-    if (q2b && tags.has(q2b)) score += 1 // 사람 보강 문항(Q6)
-    if (q3b && tags.has(q3b)) score += 1 // 배움 보강 문항(Q5)
 
     // 비용(Q5) 조건: 일치하면 가점, 어긋나면 감점 (저비용인데 비싼 종목은 확실히 후순위)
     if (q5 === 'min') {
@@ -249,29 +243,6 @@ export function recommendBy7Q(answers = {}, n = 3) {
   for (const cand of scored) { if (picked.length >= n) break; if (!picked.includes(cand)) picked.push(cand) }
 
   return { list: picked.slice(0, n).map((x) => x.s), relaxed, reason: reasonLine(answers) }
-}
-
-// ===== 10문항 진단 추천 =====
-// 10문항 답 { q1..q10 }을 받아 추천을 돌린다. 성향 6문항은 3개 축으로 묶어 7문항 로직에 넘긴다.
-//   무드 : q1(주) + q4(보조 q1b)   사람 : q2(주) + q6(보조 q2b)   배움 : q3(주) + q5(보조 q3b)
-//   조건 : q7→장소  q8→비용  q9→강도  q10→시간
-// 7문항 전용으로 저장된 기존 프로필(q1~q7)도 그대로 동작하도록 폴백을 둔다.
-export function recommendBy10Q(answers = {}, n = 3) {
-  // 이미 7문항 형식(q1~q7만 있고 q8~q10 없음)이면 기존 로직으로 폴백.
-  const isTenQ = answers.q10 != null || answers.q8 != null
-  if (!isTenQ) return recommendBy7Q(answers, n)
-
-  const mapped = {
-    q1: answers.q1, q1b: answers.q4,   // 무드 (주 + 보조)
-    q2: answers.q2, q2b: answers.q6,   // 사람 (주 + 보조)
-    q3: answers.q3, q3b: answers.q5,   // 배움 (주 + 보조)
-    q4: answers.q7,                    // 장소
-    q5: answers.q8,                    // 비용
-    q6: answers.q9,                    // 강도
-    q7: answers.q10,                   // 시간
-  }
-  const res = recommendBy7Q(mapped, n)
-  return { ...res, reason: reasonLine(mapped) }
 }
 
 // 결과 한 줄 이유: [Q1 무드] + [Q6 강도] 요약
