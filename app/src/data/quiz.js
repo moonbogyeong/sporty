@@ -1,45 +1,72 @@
-// MBTI식 스포츠 성향 진단.
-// 4개 축을 측정해 16유형(TYPE_NAMES) 중 하나로 판정하고, 같은 축으로 종목을 매칭한다.
-//   social : 혼자(S) ↔ 함께(T)
-//   power  : 차분(C) ↔ 격렬(P)
-//   outdoor: 실내(I) ↔ 실외(O)
-//   novel  : 보편(F) ↔ 이색(N)
-//
-// 모든 문항은 리커트 5점 척도. axis=기여 축, dir=+1이면 "매우 그렇다"가 축의 뒤쪽(T/P/O/N),
-// dir=-1이면 앞쪽(S/C/I/F)으로 기여. 겹치지 않게 축마다 2문항씩.
-export const SCALE_LABELS = ['매우 아니다', '아니다', '보통', '그렇다', '매우 그렇다']
+// SPORTY 7문항 진단 (45초 내외, 한 화면 1문항 탭).
+// Part 1 성향(Q1~Q5) = 태그 점수 / Part 2 필터(Q6~Q7) = 강도·현실성.
+// 각 문항은 택1. 답 값(val)이 추천 로직(recommendBy7Q)의 키와 1:1로 연결된다.
+//   q1: heal|burn|hit|out  q2: solo|group|duel  q3: routine|match|skill
+//   q4: indoor|outdoor|any  q5: min|mid|any  q6: lv12|lv24|lv45  q7: light|mid|heavy
 
-export const questions = [
-  // social (혼자 ↔ 함께)
-  { q: '운동은 여럿이 함께할 때 더 즐겁고 오래 이어진다.', axis: 'social', dir: +1, scale: true },
-  { q: '방해 없이 혼자 내 속도로 할 때 가장 집중이 잘된다.', axis: 'social', dir: -1, scale: true },
-  // power (차분 ↔ 격렬)
-  { q: '땀이 쏟아지고 심장이 뛰는 격렬한 운동이 끌린다.', axis: 'power', dir: +1, scale: true },
-  { q: '호흡을 고르며 차분하게 몸을 다루는 운동이 좋다.', axis: 'power', dir: -1, scale: true },
-  // outdoor (실내 ↔ 실외)
-  { q: '탁 트인 야외에서 자연을 느끼며 움직이는 게 좋다.', axis: 'outdoor', dir: +1, scale: true },
-  { q: '날씨와 상관없이 쾌적한 실내에서 하는 편이 좋다.', axis: 'outdoor', dir: -1, scale: true },
-  // novel (보편 ↔ 이색)
-  { q: '남들이 잘 안 하는 색다른 운동에 도전해 보고 싶다.', axis: 'novel', dir: +1, scale: true },
-  { q: '익숙하고 접하기 쉬운 보편적인 운동이 마음 편하다.', axis: 'novel', dir: -1, scale: true },
+export const quiz7 = [
+  {
+    id: 'q1',
+    q: '스트레스가 확 쌓인 날, 더 끌리는 해소법은?',
+    a: [
+      ['조용히 숨 고르며 머릿속을 비우고 싶다', 'heal'],
+      ['숨이 턱 끝까지 차도록 땀을 쭉 빼고 싶다', 'burn'],
+      ['뭔가를 치거나 주고받으며 짜릿하게 날리고 싶다', 'hit'],
+      ['밖으로 나가 탁 트인 바람·풍경을 보고 싶다', 'out'],
+    ],
+  },
+  {
+    id: 'q2',
+    q: '나의 기본 에너지는 어느 쪽에 가까운가요?',
+    a: [
+      ['혼자 이어폰 끼고 내 페이스대로 움직이는 게 편하다', 'solo'],
+      ['여럿이 어울려 웃고 떠들어야 안 지친다', 'group'],
+      ['상대와 1:1로 집중하고 호흡 맞추는 게 재밌다', 'duel'],
+    ],
+  },
+  {
+    id: 'q3',
+    q: '무언가를 배울 때 어떤 스타일이 더 끌리나요?',
+    a: [
+      ['정해진 동작을 차근차근 반복하며 몸을 다듬는 게 좋다', 'routine'],
+      ['게임처럼 룰이 있고 점수·승패가 나는 게 재밌다', 'match'],
+      ['어려운 기술·코스를 하나씩 깨는 성취감이 좋다', 'skill'],
+    ],
+  },
+  {
+    id: 'q4',
+    q: '주로 시간을 보내고 싶은 공간은?',
+    a: [
+      ['비 오거나 추워도 늘 쾌적한 실내가 좋다', 'indoor'],
+      ['날씨 좋은 날 야외로 나가 노는 느낌이 좋다', 'outdoor'],
+      ['실내든 야외든 재밌기만 하면 상관없다', 'any'],
+    ],
+  },
+  {
+    id: 'q5',
+    q: '초기 비용·장비 챙기는 건 어느 정도가 편한가요?',
+    a: [
+      ['운동화만 있으면 바로 시작하고 싶다', 'min'],
+      ['라켓·매트처럼 가벼운 장비/복장 정도는 괜찮다', 'mid'],
+      ['보호구·전문 장비·강습이 필요해도 재밌으면 한다', 'any'],
+    ],
+  },
+  {
+    id: 'q6',
+    q: '운동을 끝낸 직후, 어떤 기분이 가장 좋을까요?',
+    a: [
+      ['땀이 살짝 나고 개운한 정도 (다음 날 지장 없음)', 'lv12'],
+      ["숨이 꽤 차고 '제대로 했다!' 싶은 정도", 'lv24'],
+      ['온몸이 탈탈 털릴 만큼 한계까지 불태우고 싶다', 'lv45'],
+    ],
+  },
+  {
+    id: 'q7',
+    q: '일주일에 운동에 쓸 수 있는 시간·빈도는?',
+    a: [
+      ['주 1~2회, 가볍게 30~40분', 'light'],
+      ['주 2~3회, 1시간 정도 투자 가능', 'mid'],
+      ['주말 포함 넉넉하게 2시간 이상도 가능', 'heavy'],
+    ],
+  },
 ]
-
-// 조건 문항 (택1) — 추천 필터. 실력만 묻는다.
-export const conditionQuestions = [
-  { id: 'skill', q: '운동 경험은 어느 정도인가요?', a: [['거의 처음이에요 (입문)', 'beginner'], ['어느 정도 해봤어요 (중급)', 'inter'], ['상관없어요', 'any']] },
-]
-
-// 응답(answers: 척도 1~5 배열)을 4축 벡터(0~1)로 변환.
-// 각 축 문항들의 (정규화 응답 × dir)을 평균 내 0.5 중심으로 모은다.
-export function answersToAxes(answers) {
-  const acc = { social: [], power: [], outdoor: [], novel: [] }
-  questions.forEach((item, i) => {
-    const v = Number(answers[i])
-    if (!v) return
-    const norm = (v - 1) / 4            // 0~1 (1→0, 5→1)
-    const signed = item.dir === +1 ? norm : 1 - norm // dir 반영
-    acc[item.axis].push(signed)
-  })
-  const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0.5)
-  return { social: avg(acc.social), power: avg(acc.power), outdoor: avg(acc.outdoor), novel: avg(acc.novel) }
-}
