@@ -9,6 +9,7 @@ const SPORT_CATEGORIES = [
   { icon: '🏀', name: '구기 스포츠', sub: '축구 · 농구 · 배구', cat: '구기' },
   { icon: '🎾', name: '라켓 스포츠', sub: '테니스 · 배드민턴 · 스쿼시', cat: '라켓' },
   { icon: '🥊', name: '투기·무술', sub: '복싱 · 유도 · 태권도', cat: '투기' },
+  { icon: '💃', name: '무용·댄스', sub: '댄스스포츠 · 줌바 · 폴댄스', cat: '무용·댄스' },
   { icon: '🧗', name: '아웃도어', sub: '수영 · 클라이밍 · 사이클', cat: '아웃도어' },
   { icon: '🏋️', name: '피트니스', sub: '헬스 · 필라테스 · 요가', cat: '피트니스' },
 ]
@@ -47,6 +48,7 @@ const CAT_STYLE = {
   구기:     { bg: '#ffe6d6', fg: '#c2561f', label: '구기' },
   라켓:     { bg: '#e0f0ff', fg: '#2b5fb3', label: '라켓' },
   투기:     { bg: '#ffe0e6', fg: '#c2325a', label: '투기' },
+  '무용·댄스': { bg: '#f3e4ff', fg: '#8a3fc2', label: '댄스' },
   아웃도어: { bg: '#e0f3ec', fg: '#1f8a66', label: '아웃' },
 }
 const catStyle = (cat) => CAT_STYLE[cat] || { bg: '#eee', fg: '#666', label: cat?.[0] || '?' }
