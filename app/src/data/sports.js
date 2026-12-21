@@ -91,7 +91,7 @@ export const sports = [
   mk('breaking', '브레이킹 (비보잉)', '무용·댄스', '실내', 4, 600, ['편한 복장'], 'E', 4, 'low'),
 
   // 5. 아웃도어·수상·동계·익스트림 (type 주로 E/A/D)
-  mk('swimming', '수영', '아웃도어', '실내', 3, 600, ['수영복', '수경'], 'B', 4, 'low'),
+  mk('swimming', '수영', '피트니스', '실내', 3, 600, ['수영복', '수경'], 'B', 4, 'low'),
   mk('scuba', '스쿠버다이빙', '아웃도어', '실외', 3, 350, ['장비(대여)'], 'E', 2, 'high'),
   mk('surfing', '서핑', '아웃도어', '실외', 4, 500, ['보드(대여)'], 'E', 4, 'mid'),
   mk('windsurf', '윈드서핑', '아웃도어', '실외', 4, 500, ['보드(대여)'], 'E', 4, 'high'),
@@ -223,6 +223,16 @@ export function recommendBy7Q(answers = {}, n = 3) {
     }
     // 강도(Q6) 조건: 고른 강도대 중심에서 멀수록 감점 (중급 강도를 입문 결과 상위에 못 올림)
     if (q6Center != null) score -= Math.abs(s.intensity - q6Center)
+
+    // 장소(Q4) 선호 반영: 실제 실내/실외 속성(indoorOutdoor)으로 가감.
+    // '야외 선호'인데 실내 전용 종목이 상위에 오던 문제를 막는다. '실내·실외' 종목은 중립.
+    if (q4 === 'outdoor') {
+      if (s.indoorOutdoor === '실외') score += 2
+      else if (s.indoorOutdoor === '실내') score -= 3
+    } else if (q4 === 'indoor') {
+      if (s.indoorOutdoor === '실내') score += 2
+      else if (s.indoorOutdoor === '실외') score -= 3
+    }
 
     if (q7 === 'light' && isTripSeason(s)) score -= 2  // 가볍게 → 원정·시즌 후순위
     return { s, score }
