@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchPlaces, fetchSaves, putSave, deleteSave, fetchVotes, voteFor, usingBackend } from './api.js'
-import { questions, profiles, conditionQuestions } from './data/quiz.js'
-import { sports as sportsCatalog, categories as sportCategories, recommend } from './data/sports.js'
+import { questions, conditionQuestions, answersToAxes, SCALE_LABELS } from './data/quiz.js'
+import { sports as sportsCatalog, categories as sportCategories, recommendByAxes, axesToType, typeInfo, sportVideoUrl, SEASON_THEMES, currentSeason, themeSports, weatherSuggestion } from './data/sports.js'
+import { fetchWeather } from './weather.js'
+import { seasonSpots } from './data/spots.js'
 
 const SPORT_CATEGORIES = [
   { icon: '🏀', name: '구기 스포츠', sub: '축구 · 농구 · 배구', cat: '구기' },
@@ -11,6 +13,33 @@ const SPORT_CATEGORIES = [
   { icon: '🏋️', name: '피트니스', sub: '헬스 · 필라테스 · 요가', cat: '피트니스' },
 ]
 const FILTERS = ['전체', '강습', '원데이 클래스', '대관']
+
+// 내 주변 탭: 종목 버튼 한 번으로 "내 위치 중심" 네이버 지도를 여는 바로가기 목록.
+// 입력 0 — 누르면 내 좌표가 박힌 지도에 그 종목 시설이 핀으로 뜬다.
+const NEARBY_SHORTCUTS = [
+  { emoji: '🏋️', label: '헬스장', q: '헬스장' },
+  { emoji: '🧘', label: '요가·필라테스', q: '요가 필라테스' },
+  { emoji: '🥊', label: '복싱·격투', q: '복싱장' },
+  { emoji: '🏊', label: '수영장', q: '수영장' },
+  { emoji: '🧗', label: '클라이밍', q: '클라이밍' },
+  { emoji: '🥋', label: '태권도·무도', q: '태권도 주짓수' },
+  { emoji: '🎾', label: '테니스', q: '테니스장' },
+  { emoji: '🏸', label: '배드민턴', q: '배드민턴장' },
+  { emoji: '🏓', label: '탁구', q: '탁구장' },
+  { emoji: '⚽', label: '풋살·축구', q: '풋살장' },
+  { emoji: '🏀', label: '농구', q: '농구장' },
+  { emoji: '💃', label: '댄스·발레', q: '댄스학원' },
+  { emoji: '🚴', label: '자전거', q: '자전거길' },
+  { emoji: '🎳', label: '볼링', q: '볼링장' },
+  { emoji: '⛳', label: '골프', q: '골프연습장' },
+]
+
+// 내 좌표 중심 네이버 지도 검색 URL (입력 없이 내 위치에서 해당 종목이 바로 보임)
+function naverNearbyUrl(query, coords) {
+  const q = encodeURIComponent(query)
+  if (coords) return `https://map.naver.com/p/search/${q}?c=${coords.lng},${coords.lat},14,0,0,0,dh`
+  return `https://map.naver.com/p/search/${q}`
+}
 
 // 카테고리별 색상 체계 (종목 아이콘을 색 블록으로 구분 — 종목마다 다른 그림 대신)
 const CAT_STYLE = {
@@ -22,29 +51,36 @@ const CAT_STYLE = {
 }
 const catStyle = (cat) => CAT_STYLE[cat] || { bg: '#eee', fg: '#666', label: cat?.[0] || '?' }
 
-// 유형(A~E)별 "왜 이 종목이 추천되는지" 이유 문장
-const TYPE_REASON = {
-  A: '목표를 세우고 기록으로 성취감을 느끼는 성향과 잘 맞아요',
-  B: '나만의 속도로 꾸준히 이어가기 좋은 성향과 잘 맞아요',
-  C: '다른 사람과 함께할 때 즐거운 성향과 잘 맞아요',
-  D: '기술을 배우며 실력이 느는 걸 즐기는 성향과 잘 맞아요',
-  E: '분위기와 새로운 경험을 중시하는 성향과 잘 맞아요',
-}
-function recommendReason(profileKey) {
-  return TYPE_REASON[profileKey] || '당신의 성향과 잘 맞는 종목이에요'
+// 유형(A~E)별 성향 키워드 (추천 이유 앞부분에 쓰임)
+const COST_PHRASE = { low: '장비·비용 부담이 적어 입문하기 좋고', mid: '비용 부담이 보통 수준이고', high: '비용은 다소 들지만 그만큼 몰입감이 있고' }
+
+// 유형 코드(4글자)의 축 성격을 한국어 조각으로
+function typeTraitPhrase(code) {
+  if (!code || code.length !== 4) return '당신의 취향'
+  const parts = []
+  parts.push(code[0] === 'T' ? '함께' : '혼자')
+  parts.push(code[1] === 'P' ? '활동적으로' : '차분하게')
+  parts.push(code[2] === 'O' ? '야외에서' : '실내에서')
+  if (code[3] === 'N') parts.push('색다르게')
+  return parts.join(' ') + ' 즐기는 취향'
 }
 
-// 생활조건 값을 한국어 라벨로 (결과 화면에 "내 조건" 요약 표시용)
-const COND_LABEL = {
-  place: { indoor: '실내 선호', outdoor: '야외 선호', any: '장소 무관' },
-  budget: { low: '저예산', mid: '적당한 비용', any: '비용 무관' },
-  time: { evening: '평일 저녁', weekend: '주말', any: '시간 유연' },
+// 종목마다 다른 추천 이유 (유형 성격 + 종목 난이도·비용·칼로리·실내외 조합)
+function recommendReason(typeCode, sport, conditions = {}) {
+  const base = typeTraitPhrase(typeCode)
+  if (!sport) return `${base}과 잘 맞아요`
+
+  const parts = []
+  const diffWord = ['', '아주 쉬운', '쉬운', '보통 난이도의', '다소 어려운', '전문적인'][sport.difficulty]
+  if (conditions.skill === 'beginner' && sport.difficulty <= 2) {
+    parts.push(`${diffWord} 입문 종목이라 처음 시작하기 좋고`)
+  } else {
+    parts.push(`${diffWord} 편이고`)
+  }
+  parts.push(`${COST_PHRASE[sport.cost] || '비용은 보통이고'} 시간당 약 ${sport.caloriesPerHour}kcal를 쓰는 ${sport.indoorOutdoor} 운동이에요`)
+  return `${base}과 잘 맞고, ${parts.join(' ')}`
 }
-function conditionLabels(conditions) {
-  return ['place', 'budget', 'time']
-    .map((k) => COND_LABEL[k]?.[conditions[k]])
-    .filter(Boolean)
-}
+
 // 사용자가 직접 고르는 지역 (GPS 자동 감지 안 함 → 위치 자동 노출 없음)
 const REGIONS = ['지역 선택', '서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주']
 
@@ -66,22 +102,34 @@ export default function App() {
   const [places, setPlaces] = useState([])
   const [selectedSport, setSelectedSport] = useState(null) // 종목 상세
   const [discoverCat, setDiscoverCat] = useState('전체')    // DISCOVER 카테고리 필터
+  const [discoverTerm, setDiscoverTerm] = useState('')      // DISCOVER 종목 검색어
   const [recommendedSports, setRecommendedSports] = useState([]) // 진단 추천 종목(카탈로그 기반)
+  const [recRelaxed, setRecRelaxed] = useState(false)            // 조건을 일부 완화해 추천했는지
+  const [sharedView, setSharedView] = useState(false)           // 공유 링크로 진입(조건 없이 성향만)
+  const [placeSport, setPlaceSport] = useState(null)            // '추천 종목 하러 가기'에서 선택한 종목
   const [votes, setVotes] = useState({})                          // 종목별 투표 수 { sportId: count }
+  const [weather, setWeather] = useState(null)                    // 현재 날씨 { tempC, isRain } (날씨 테마용)
 
-  // 진단 상태 (성향 6문항 + 조건 3문항 = 총 9문항)
+  // 진단: 축 척도 8문항 + 실력 택1 1문항
   const allQuestions = useMemo(
-    () => [...questions, ...conditionQuestions.map((c) => ({ q: c.q, a: c.a, cond: c.id }))],
+    () => [
+      ...questions, // 축 척도 { q, axis, dir, scale:true }
+      ...conditionQuestions.map((c) => ({ q: c.q, a: c.a, cond: c.id })), // 실력 택1
+    ],
     []
   )
   const [qIndex, setQIndex] = useState(0)
   const [answers, setAnswers] = useState([])
-  const [profileKey, setProfileKey] = useState(null)
-  const [conditions, setConditions] = useState({}) // {place, budget, time}
+  const [typeCode, setTypeCode] = useState(null) // 4글자 유형 코드(예: SCIF)
+  const [conditions, setConditions] = useState({}) // { skill }
+  const [axes, setAxes] = useState(null)           // 4축 벡터 { social, power, outdoor, novel }
 
   // 체험 검색/필터/저장
   const [filter, setFilter] = useState('전체')
   const [region, setRegion] = useState('지역 선택') // 사용자가 직접 선택
+  const [myCoords, setMyCoords] = useState(null)    // GPS 현재 위치 {lat, lng} (허용 시에만)
+  const [locating, setLocating] = useState(false)   // 위치 요청 중 표시
+
   const [term, setTerm] = useState('')
   const [saved, setSaved] = useState([]) // 저장된 체험 id 목록
   const [toast, setToast] = useState('')
@@ -95,22 +143,45 @@ export default function App() {
       .finally(() => setPlacesLoading(false))
 
 
-    // 공유 링크(?result=A)로 들어온 경우 해당 결과 화면을 바로 연다
+    // 공유 링크(?result=SCIF)로 들어온 경우 해당 유형 결과를 바로 연다
     const shared = new URLSearchParams(window.location.search).get('result')
-    if (shared && ['A', 'B', 'C', 'D', 'E'].includes(shared)) {
-      setProfileKey(shared)
-      setRecommendedSports(recommend(shared, {}, 3))
+    if (shared && typeInfo(shared) && SEASON_THEMES && /^[ST][CP][IO][FN]$/.test(shared)) {
+      // 유형 코드 → 대표 축 벡터(각 글자의 전형값)로 추천
+      const v = {
+        social: shared[0] === 'T' ? 0.85 : 0.15,
+        power: shared[1] === 'P' ? 0.85 : 0.15,
+        outdoor: shared[2] === 'O' ? 0.85 : 0.15,
+        novel: shared[3] === 'N' ? 0.85 : 0.15,
+      }
+      setAxes(v)
+      setTypeCode(shared)
+      const rec = recommendByAxes(v, {}, 3)
+      setRecommendedSports(rec.list)
+      setPlaceSport(rec.list[0] || null)
+      setSharedView(true)
       setPage('result')
     }
 
     fetchVotes().then(setVotes).catch(() => {})
+    // 날씨 기반 테마용: 좌표 없으면 서울 기본값. 실패하면 계절 테마로 폴백.
+    fetchWeather(null).then(setWeather).catch(() => {})
     fetchSaves()
       .then((items) => {
         const profileItem = items.find((x) => x.sk === 'profile')
         if (profileItem) {
-          const key = (profileItem.payload || profileItem.data)?.key || null
-          setProfileKey(key)
-          if (key) setRecommendedSports(recommend(key, {}, 3))
+          const saved = profileItem.payload || profileItem.data
+          const v = saved?.axes || null
+          const code = saved?.code || null
+          const savedConditions = saved?.conditions || {}
+          setConditions(savedConditions)
+          if (v && code) {
+            setAxes(v)
+            setTypeCode(code)
+            const rec = recommendByAxes(v, savedConditions, 3)
+            setRecommendedSports(rec.list)
+            setRecRelaxed(rec.relaxed)
+            setPlaceSport(rec.list[0] || null)
+          }
         }
         setSaved(items.filter((x) => x.sk.startsWith('place#')).map((x) => x.sk.slice('place#'.length)))
         setSavedSports(items.filter((x) => x.sk.startsWith('sport#')).map((x) => x.sk.slice('sport#'.length)))
@@ -126,27 +197,31 @@ export default function App() {
   // --- 진단 ---
   function startQuiz(reset = false) {
     if (reset || answers.length === 0) { setQIndex(0); if (reset) setAnswers([]) }
+    setSharedView(false) // 직접 진단을 시작하면 공유 안내 해제
     setPage('test')
   }
   function choose(v) {
     const next = [...answers]; next[qIndex] = v; setAnswers(next)
   }
   function nextQuestion() {
-    if (!answers[qIndex]) { showToast('답변을 선택해 주세요.'); return }
+    if (answers[qIndex] == null || answers[qIndex] === '') { showToast('답변을 선택해 주세요.'); return }
     if (qIndex < allQuestions.length - 1) { setQIndex(qIndex + 1); return }
 
     // 마지막 문항 → 결과 계산
-    // 1) 성향: 앞 6문항(A~E) 최빈값
-    const counts = { A: 0, B: 0, C: 0, D: 0, E: 0 }
-    answers.slice(0, questions.length).forEach((a) => { if (counts[a] != null) counts[a] += 1 })
-    const top = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0]
-    // 2) 조건: 뒤 3문항을 cond 키로 수집
+    // 1) 축 척도 8문항 → 4축 벡터 → 유형 코드
+    const v = answersToAxes(answers)
+    const code = axesToType(v)
+    // 2) 실력 조건 (척도 문항 뒤의 택1)
     const cond = {}
     conditionQuestions.forEach((c, i) => { cond[c.id] = answers[questions.length + i] })
-    setProfileKey(top)
+    setAxes(v)
+    setTypeCode(code)
     setConditions(cond)
-    setRecommendedSports(recommend(top, cond, 3))
-    putSave('profile', { key: top, conditions: cond })
+    const rec = recommendByAxes(v, cond, 3)
+    setRecommendedSports(rec.list)
+    setRecRelaxed(rec.relaxed)
+    setPlaceSport(rec.list[0] || null)
+    putSave('profile', { axes: v, code, conditions: cond })
       .then(() => showToast('진단 결과를 저장했어요. 마이페이지에서 다시 볼 수 있어요.'))
       .catch(() => {})
     setPage('result')
@@ -155,19 +230,6 @@ export default function App() {
     if (qIndex > 0) setQIndex(qIndex - 1)
     else setPage('home')
   }
-
-  // --- 체험 ---
-  const visiblePlaces = useMemo(() => {
-    const t = term.trim().toLowerCase()
-    return places.filter((p) => {
-      const regionOk = region === '지역 선택' || p.region === region
-      const filterOk = filter === '전체' || p.type === filter || p.kind === filter
-      const haystack = [p.name, p.sport, p.kind, p.type, p.region, p.operator]
-        .filter(Boolean).join(' ').toLowerCase()
-      const termOk = t === '' || haystack.includes(t)
-      return regionOk && filterOk && termOk
-    })
-  }, [places, filter, term, region])
 
   // 두 좌표 사이 거리(km) — 하버사인 공식
   function distanceKm(a, b) {
@@ -180,29 +242,45 @@ export default function App() {
     return Math.round(2 * R * Math.asin(Math.sqrt(s)))
   }
 
-  // 선택한 지역 + 검색 종목(term)으로:
-  //  - 선택 지역에 그 종목이 있으면 → "내 지역에 있어요"
-  //  - 없으면 → 선택 지역 좌표 기준 가장 가까운 지역의 그 종목 시설 안내
-  // (GPS·외부 서비스 없이 지역 좌표만 사용 → 항상 안정적으로 작동)
-  const nearestInfo = useMemo(() => {
-    if (region === '지역 선택' || !term.trim()) return null
-    const t = term.trim().toLowerCase()
-    const matching = places.filter(
-      (p) => [p.sport, p.name].join(' ').toLowerCase().includes(t)
+  // 좌표 → 가장 가까운 시·도 이름 (드롭다운 자동 선택용)
+  function nearestRegionName(coords) {
+    let best = null
+    let bestDist = Infinity
+    for (const [name, c] of Object.entries(REGION_COORDS)) {
+      const d = distanceKm(coords, c)
+      if (d < bestDist) { bestDist = d; best = name }
+    }
+    return best
+  }
+
+  // GPS 현재 위치 요청. 허용하면 내 정확한 좌표를 저장하고, 곧바로 주변 실제 시설을 검색한다.
+  // 거부·실패·미지원이면 토스트로 안내하고 기존 '지역 선택' 방식을 폴백으로 둔다.
+  function useMyLocation() {
+    if (!('geolocation' in navigator)) {
+      showToast('이 브라우저는 위치 기능을 지원하지 않아요. 지역을 직접 선택해 주세요.')
+      return
+    }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude }
+        setMyCoords(coords)
+        const near = nearestRegionName(coords)
+        if (near) setRegion(near)
+        setLocating(false)
+        showToast('현재 위치를 확인했어요. 종목을 눌러 주변 시설을 찾아보세요.')
+      },
+      (err) => {
+        setLocating(false)
+        const msg =
+          err.code === err.PERMISSION_DENIED
+            ? '위치 권한이 거부됐어요. 지역을 직접 선택해 주세요.'
+            : '위치를 가져오지 못했어요. 지역을 직접 선택해 주세요.'
+        showToast(msg)
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     )
-    if (matching.length === 0) return { none: true }
-
-    // 선택 지역에 있으면 바로 그것
-    const inRegion = matching.find((p) => p.region === region)
-    if (inRegion) return { nearest: inRegion, inMyRegion: true }
-
-    // 없으면 선택 지역 좌표 기준 가장 가까운 시설
-    const origin = REGION_COORDS[region]
-    const withDist = matching
-      .map((p) => ({ ...p, dist: origin ? distanceKm(origin, { lat: p.lat, lng: p.lng }) : null }))
-      .sort((a, b) => (a.dist ?? 9999) - (b.dist ?? 9999))
-    return { nearest: withDist[0], inMyRegion: false }
-  }, [term, region, places])
+  }
 
   // 종목 투표 (1인당 최대 5종목)
   async function voteSport(sport) {
@@ -251,8 +329,8 @@ export default function App() {
   }
   // 결과를 URL로 공유 (로그인 없이 다른 기기에서도 같은 결과 열람 가능)
   function shareResult() {
-    if (!profileKey) return
-    const url = `${window.location.origin}${window.location.pathname}?result=${profileKey}`
+    if (!typeCode) return
+    const url = `${window.location.origin}${window.location.pathname}?result=${typeCode}`
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url).then(
         () => showToast('결과 링크를 복사했어요. 친구에게 공유해 보세요!'),
@@ -262,32 +340,38 @@ export default function App() {
       showToast(url)
     }
   }
-  function exploreCat(cat) {
-    setTerm(cat.includes('라켓') ? '라켓' : cat.includes('수상') ? '수상' : cat.includes('아웃') ? '클라이밍' : '필라테스')
-    setFilter('전체')
-    setPage('experience')
-    if (region === '지역 선택') showToast('지역을 선택하면 그 지역 공공시설만 볼 수 있어요.')
-  }
+  // 계절 테마(월 자동) + 날씨 보정 테마 + 한국 명소 큐레이션
+  const season = useMemo(() => SEASON_THEMES[currentSeason()], [])
+  const seasonSports = useMemo(() => themeSports(season.key), [season])
+  const spots = useMemo(() => seasonSpots(season.key), [season])
+  const weatherTheme = useMemo(() => {
+    if (!weather) return null
+    const sug = weatherSuggestion(weather)
+    return { ...sug, sports: sug.ids.map((id) => sportsCatalog.find((s) => s.id === id)).filter(Boolean) }
+  }, [weather])
 
-  const profile = profileKey ? profiles[profileKey] : null
-  const savedPlaces = places.filter((p) => saved.includes(p.id))
+  const profile = typeCode ? typeInfo(typeCode) : null
 
-  // 추천 공공시설: 추천 종목 + 생활 조건(장소·예산·시간)으로 점수화해 상위 3개
+  // 결과 화면: '선택한 종목(placeSport)'을 선택한 도(道)에서 할 수 있는 시설을 찾는다.
   const recommendedPlaces = useMemo(() => {
-    if (!profile) return []
-    const names = profile.sports.map(([, name]) => name)
-    const scored = places.map((p) => {
-      let score = 0
-      // 종목 일치
-      if (names.some((n) => n.includes(p.sport) || p.sport.includes(n))) score += 3
-      // 조건 일치 (any이거나 일치하면 가점)
-      if (!conditions.place || conditions.place === 'any' || p.place === conditions.place) score += 1
-      if (!conditions.budget || conditions.budget === 'any' || p.budget === conditions.budget) score += 1
-      if (!conditions.time || conditions.time === 'any' || p.time === conditions.time) score += 1
-      return { ...p, _score: score }
-    })
-    return scored.sort((a, b) => b._score - a._score).slice(0, 3)
-  }, [profile, places, conditions])
+    if (!placeSport || places.length === 0) return []
+    const name = placeSport.name
+    // 1) 선택 종목과 일치하는 시설
+    let matching = places.filter((p) => name.includes(p.sport) || p.sport.includes(name))
+    // 2) 도(道)를 골랐으면 그 도의 시설만
+    if (region !== '지역 선택') matching = matching.filter((p) => p.region === region)
+    if (matching.length === 0) return []
+    // 3) 조건 가점 정렬
+    return matching
+      .map((p) => {
+        let score = 0
+        if (!conditions.place || conditions.place === 'any' || p.place === conditions.place) score += 1
+        if (!conditions.budget || conditions.budget === 'any' || p.budget === conditions.budget) score += 1
+        return { ...p, _score: score }
+      })
+      .sort((a, b) => b._score - a._score)
+      .slice(0, 4)
+  }, [placeSport, places, conditions, region])
 
   return (
     <div className="phone">
@@ -300,15 +384,78 @@ export default function App() {
         {/* 홈 */}
         {page === 'home' && (
           <section className="page active">
+            {/* 히어로: 핵심 약속 — 뭐 할지 모르는 사람을 위한 시작 가이드 */}
             <div className="hero">
-              <div className="eyebrow">DISCOVER · FIND · EXPERIENCE</div>
-              <h1>운동을 찾는 시간은 줄이고,<br />나에게 맞는 스포츠를.</h1>
-              <p>무엇을 해야 할지 막막했다면, SPORTY와 함께 나에게 맞는 운동을 발견해 보세요.</p>
+              <div className="eyebrow">FIND · DECIDE · START</div>
+              <h1>운동 뭐 할지 모르겠다면,<br />여기서 시작하세요.</h1>
+              <p>성향으로 찾고, 비교로 정하고, 내 주변에서 바로 시작까지. SPORTY가 처음 한 걸음을 안내해요.</p>
               <button className="primary" onClick={() => startQuiz()}>내 스포츠 찾기 <span>↗</span></button>
               <div className="hero-mark">S</div>
             </div>
 
-            <div className="section-head"><h2>새로운 스포츠 발견</h2><span onClick={() => setPage('discover')} style={{ cursor: 'pointer' }}>종목 전체 보기 ↗</span></div>
+            {/* 여정 3단계: 이 앱을 어떻게 쓰는지 먼저 보여줘 맥락을 잡는다 */}
+            <div className="journey">
+              <button className="journey-step" onClick={() => startQuiz()}>
+                <span className="journey-no">1</span>
+                <div><strong>찾기</strong><small>성향 진단으로 나에게 맞는 종목</small></div>
+              </button>
+              <button className="journey-step" onClick={() => { setSelectedSport(null); setPage('discover') }}>
+                <span className="journey-no">2</span>
+                <div><strong>정하기</strong><small>난이도·비용·영상으로 비교</small></div>
+              </button>
+              <button className="journey-step" onClick={() => setPage('nearby')}>
+                <span className="journey-no">3</span>
+                <div><strong>시작하기</strong><small>내 주변에서 할 곳 찾기</small></div>
+              </button>
+            </div>
+
+            {/* 오늘의 추천: 날씨 + 계절을 한 블록으로 묶음 (흩어짐 방지) */}
+            <div className="section-head"><h2>오늘의 추천</h2><span>{season.emoji} {season.label}{weather?.tempC != null ? ` · ${weather.tempC}°C` : ''}</span></div>
+            {weatherTheme && weatherTheme.sports.length > 0 && (
+              <div className="panel" style={{ padding: 14, marginBottom: 10 }}>
+                <p style={{ marginBottom: 10, fontWeight: 700, color: '#2f6b43' }}>{weatherTheme.emoji} {weatherTheme.title}</p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                  {weatherTheme.sports.map((s) => (
+                    <button key={s.id} className="secondary" style={{ padding: '8px 12px' }} onClick={() => { setSelectedSport(s); setPage('discover') }}>
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="theme-scroll">
+              {seasonSports.map((s) => (
+                <button className="theme-card" key={s.id} style={{ '--cat-color': catStyle(s.category).fg }} onClick={() => { setSelectedSport(s); setPage('discover') }}>
+                  <span className="theme-badge" style={{ background: catStyle(s.category).bg, color: catStyle(s.category).fg }}>{catStyle(s.category).label}</span>
+                  <strong className="theme-name">{s.name}</strong>
+                  <span className="theme-meta">{s.indoorOutdoor} · {['', '입문', '초급', '중급', '상급', '전문'][s.difficulty]}</span>
+                </button>
+              ))}
+            </div>
+            {/* 명소는 "양념" — 접어두고 원할 때만 펼침 (앱 정체성이 여행으로 흐르지 않게) */}
+            {spots && (
+              <details className="spots-fold">
+                <summary>{spots.emoji} {spots.activity} 하러 가볼 만한 곳 (전국 명소)</summary>
+                <div style={{ marginTop: 10 }}>
+                  {spots.spots.map((p) => (
+                    <a className="spot-card" key={p.name} href={p.link} target="_blank" rel="noreferrer">
+                      <div className="spot-emoji">{spots.emoji}</div>
+                      <div className="spot-body">
+                        <strong className="spot-name">{p.name}</strong>
+                        <span className="spot-desc">{p.desc}</span>
+                      </div>
+                      <div className="spot-side">
+                        <span className="spot-region">{p.region}</span>
+                        <span className="spot-go">지도 ↗</span>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </details>
+            )}
+
+            {/* 종목 둘러보기 (발견) */}
+            <div className="section-head"><h2>종목 둘러보기</h2><span onClick={() => setPage('discover')} style={{ cursor: 'pointer' }}>전체 보기 ↗</span></div>
             <div className="grid2">
               {SPORT_CATEGORIES.map((c, i) => (
                 <div className="sport-card" key={c.name} onClick={() => { setSelectedSport(null); setDiscoverCat(c.cat); setPage('discover') }}>
@@ -320,46 +467,22 @@ export default function App() {
               ))}
             </div>
 
-            <div className="promo">
-              <div><strong>아직 어떤 운동이 맞을지 모르겠다면?</strong><p>간단한 성향 진단으로 시작해 보세요.</p></div>
-              <button className="secondary" onClick={() => startQuiz()}>진단하기</button>
-            </div>
-
-            {/* 인기 종목 순위 (사용자 투표 집계) */}
-            <div className="section-head"><h2>🔥 인기 종목 순위</h2><span>사용자 투표</span></div>
-            {popularRanking.length ? (
-              <div className="rank-list">
-                {popularRanking.map((r, i) => (
-                  <div className="rank-item" key={r.sport.id} onClick={() => { setSelectedSport(r.sport); setPage('discover') }}>
-                    <span className={`rank-num rank-${i + 1}`}>{i + 1}</span>
-                    <span className="rank-name">{r.sport.name}</span>
-                    <span className="rank-meta">{r.sport.category}</span>
-                    <span className="rank-votes">👍 {r.count}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="panel saved-empty">아직 투표가 없어요. 종목 탐색에서 좋아하는 종목에 투표해 보세요!</div>
-            )}
-
-            <div className="section-head"><h2>SPORTY는 이렇게 써요</h2></div>
-            <div className="steps">
-              {[
-                ['01', 'DISCOVER', '100가지 스포츠 종목을 둘러봐요', '🔍'],
-                ['02', 'FIND MY SPORT', '성향·조건 진단으로 맞춤 추천받아요', '🎯'],
-                ['03', 'SAVE', '관심 종목을 저장해 두고 다시 봐요', '⭐'],
-                ['04', 'VOTE', '좋아하는 종목에 투표하고 순위를 봐요', '👍'],
-              ].map(([no, title, desc, emoji]) => (
-                <div className="step-card" key={no}>
-                  <div className="step-top">
-                    <span className="step-emoji">{emoji}</span>
-                    <span className="step-badge">{no}</span>
-                  </div>
-                  <strong className="step-name">{title}</strong>
-                  <span className="step-sub">{desc}</span>
+            {/* 인기 순위 (남들은 뭐 하나 — 결정 보조, 작게) */}
+            {popularRanking.length > 0 && (
+              <>
+                <div className="section-head"><h2>🔥 인기 종목</h2><span>사용자 투표</span></div>
+                <div className="rank-list">
+                  {popularRanking.map((r, i) => (
+                    <div className="rank-item" key={r.sport.id} onClick={() => { setSelectedSport(r.sport); setPage('discover') }}>
+                      <span className={`rank-num rank-${i + 1}`}>{i + 1}</span>
+                      <span className="rank-name">{r.sport.name}</span>
+                      <span className="rank-meta">{r.sport.category}</span>
+                      <span className="rank-votes">👍 {r.count}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            )}
           </section>
         )}
 
@@ -368,13 +491,21 @@ export default function App() {
           <section className="page active">
             <div className="eyebrow">DISCOVER</div>
             <h1>다양한 스포츠<br />종목 둘러보기</h1>
-            <p>100가지 종목을 카테고리별로 둘러보고, 눌러서 입문 난이도·장비·비용을 확인해 보세요.</p>
+            <p>100가지 종목을 검색하거나 카테고리별로 둘러보고, 눌러서 입문 난이도·장비·비용을 확인해 보세요.</p>
             {!selectedSport && (
-              <div className="filters" style={{ marginTop: 10 }}>
-                {sportCategories.map((c) => (
-                  <button key={c} className={`filter ${discoverCat === c ? 'active' : ''}`} onClick={() => setDiscoverCat(c)}>{c}</button>
-                ))}
-              </div>
+              <>
+                <input
+                  className="search"
+                  placeholder="🔍 종목 검색 (예: 수영, 복싱, 요가, 클라이밍)"
+                  value={discoverTerm}
+                  onChange={(e) => setDiscoverTerm(e.target.value)}
+                />
+                <div className="filters">
+                  {sportCategories.map((c) => (
+                    <button key={c} className={`filter ${discoverCat === c ? 'active' : ''}`} onClick={() => setDiscoverCat(c)}>{c}</button>
+                  ))}
+                </div>
+              </>
             )}
             {selectedSport ? (
               <div className="detail-card">
@@ -409,7 +540,7 @@ export default function App() {
                     <small>시간당 칼로리 (kcal)</small>
                   </div>
                   <div className="stat">
-                    <b>💰 {selectedSport.difficulty <= 1 ? '낮음' : selectedSport.difficulty <= 3 ? '보통' : '다소 높음'}</b>
+                    <b>💰 {{ low: '낮음', mid: '보통', high: '다소 높음' }[selectedSport.cost] || '보통'}</b>
                     <small>예상 입문 비용</small>
                   </div>
                 </div>
@@ -424,8 +555,19 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* 종목 소개 영상 (유튜브 "〇〇 입문 방법" 검색으로 연결) */}
+                <a
+                  className="link-btn"
+                  style={{ display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 16, padding: 14, fontSize: 14, fontWeight: 800 }}
+                  href={sportVideoUrl(selectedSport)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  ▶️ {selectedSport.name} 소개 영상 보기
+                </a>
+
                 {/* 저장 + 투표 버튼 */}
-                <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                   <button
                     className="secondary"
                     style={{ flex: 1, padding: 14, fontSize: 14, fontWeight: 800 }}
@@ -438,28 +580,43 @@ export default function App() {
                   </button>
                 </div>
 
-                <p style={{ marginTop: 12, fontSize: 12, color: '#858b81' }}>입문 난이도·장비·비용은 일반적인 기준이며 시작 방식에 따라 다를 수 있어요.</p>
+                <p style={{ marginTop: 12, fontSize: 12, color: '#858b81' }}>입문 난이도·장비·비용은 일반적인 기준이며 시작 방식에 따라 다를 수 있어요. 소개 영상은 유튜브 검색 결과로 연결됩니다.</p>
               </div>
             ) : (
-              <div className="grid2" style={{ marginTop: 14 }}>
-                {sportsCatalog
+              (() => {
+                const t = discoverTerm.trim().toLowerCase()
+                const list = sportsCatalog
                   .filter((s) => discoverCat === '전체' || s.category === discoverCat)
-                  .map((s) => (
-                    <button className="sport-card2" key={s.id} style={{ '--cat-color': catStyle(s.category).fg }} onClick={() => setSelectedSport(s)}>
-                      <div className="sc2-top">
-                        <span className="sc2-badge" style={{ background: catStyle(s.category).bg, color: catStyle(s.category).fg }}>{catStyle(s.category).label}</span>
-                        <span className="sc2-io">{s.indoorOutdoor}</span>
-                      </div>
-                      <strong className="sc2-name">{s.name}</strong>
-                      <span className="sc2-cat">{s.category}</span>
-                      <div className="sc2-gauge">
-                        {[1,2,3,4,5].map((n) => (
-                          <span key={n} className={`sc2-seg ${n <= s.difficulty ? 'on' : ''}`} />
-                        ))}
-                      </div>
-                    </button>
-                  ))}
-              </div>
+                  .filter((s) => t === '' || [s.name, s.category, s.indoorOutdoor].join(' ').toLowerCase().includes(t))
+                if (list.length === 0) {
+                  return (
+                    <div className="panel saved-empty" style={{ marginTop: 14 }}>
+                      "{discoverTerm}"에 맞는 종목이 없어요. 다른 검색어나 카테고리를 시도해 보세요.
+                      <br />
+                      <button className="secondary" style={{ marginTop: 12 }} onClick={() => { setDiscoverTerm(''); setDiscoverCat('전체') }}>검색 초기화</button>
+                    </div>
+                  )
+                }
+                return (
+                  <div className="grid2" style={{ marginTop: 14 }}>
+                    {list.map((s) => (
+                      <button className="sport-card2" key={s.id} style={{ '--cat-color': catStyle(s.category).fg }} onClick={() => setSelectedSport(s)}>
+                        <div className="sc2-top">
+                          <span className="sc2-badge" style={{ background: catStyle(s.category).bg, color: catStyle(s.category).fg }}>{catStyle(s.category).label}</span>
+                          <span className="sc2-io">{s.indoorOutdoor}</span>
+                        </div>
+                        <strong className="sc2-name">{s.name}</strong>
+                        <span className="sc2-cat">{s.category}</span>
+                        <div className="sc2-gauge">
+                          {[1,2,3,4,5].map((n) => (
+                            <span key={n} className={`sc2-seg ${n <= s.difficulty ? 'on' : ''}`} />
+                          ))}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )
+              })()
             )}
             <div className="promo" style={{ marginTop: 14 }}>
               <div><strong>어떤 종목이 나에게 맞을까?</strong><p>성향 진단으로 맞춤 추천을 받아보세요.</p></div>
@@ -472,25 +629,60 @@ export default function App() {
         {page === 'test' && (
           <section className="page active">
             <div className="eyebrow">FIND MY SPORT</div>
-            <h1>{qIndex < questions.length ? '나의 운동 성향을' : '나의 생활 조건을'}<br />{qIndex < questions.length ? '알아볼까요?' : '알려주세요'}</h1>
-            <p>{qIndex < questions.length ? '평소 나의 취향과 가까운 답을 선택해 주세요.' : '조건에 맞는 공공 체육시설을 추천해 드려요.'}</p>
-            <div className="progress progress--big"><span style={{ width: `${((qIndex + 1) / allQuestions.length) * 100}%` }} /></div>
-            <div className="row">
-              <span className="pill">QUESTION {qIndex + 1} / {allQuestions.length} · {Math.round(((qIndex + 1) / allQuestions.length) * 100)}%</span>
-              <span className={`pill ${qIndex < questions.length ? 'pill--type' : 'pill--cond'}`}>{qIndex < questions.length ? '🧭 성향' : '📍 생활 조건'}</span>
-            </div>
+            {(() => {
+              const inType = qIndex < questions.length
+              const title = inType ? ['어떤 운동이', '나와 맞을까요?'] : ['마지막으로', '경험을 알려주세요']
+              const sub = inType ? '나와 가까운 정도를 솔직하게 선택해 주세요.' : '실력에 맞는 종목을 추천해 드려요.'
+              const badge = inType ? ['pill--type', '🧭 취향'] : ['pill--cond', '📋 경험']
+              return (
+                <>
+                  <h1>{title[0]}<br />{title[1]}</h1>
+                  <p>{sub}</p>
+                  <div className="progress progress--big"><span style={{ width: `${((qIndex + 1) / allQuestions.length) * 100}%` }} /></div>
+                  <div className="row">
+                    <span className="pill">QUESTION {qIndex + 1} / {allQuestions.length} · {Math.round(((qIndex + 1) / allQuestions.length) * 100)}%</span>
+                    <span className={`pill ${badge[0]}`}>{badge[1]}</span>
+                  </div>
+                </>
+              )
+            })()}
 
             <div className="quiz-box">
               <div className="quiz-q">{allQuestions[qIndex].q}</div>
-              <div className="options">
-                {allQuestions[qIndex].a.map(([t, v], i) => (
-                  <button key={String(v)} className={`option2 ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>
-                    <span className="opt-badge">{['①','②','③','④','⑤'][i]}</span>
-                    <span className="opt-text">{t}</span>
-                    {answers[qIndex] === v && <span className="opt-check">✓</span>}
-                  </button>
-                ))}
-              </div>
+              {allQuestions[qIndex].scale ? (
+                // 성향 문항: 1~5 리커트 척도 (매우 아니다 ~ 매우 그렇다)
+                <>
+                  <div className="scale-ends">
+                    <span>{SCALE_LABELS[0]}</span>
+                    <span>{SCALE_LABELS[4]}</span>
+                  </div>
+                  <div className="scale-row">
+                    {[1, 2, 3, 4, 5].map((v) => (
+                      <button
+                        key={v}
+                        className={`scale-dot ${answers[qIndex] === v ? 'selected' : ''}`}
+                        onClick={() => choose(v)}
+                        aria-label={SCALE_LABELS[v - 1]}
+                        title={SCALE_LABELS[v - 1]}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="scale-mid">{answers[qIndex] ? SCALE_LABELS[answers[qIndex] - 1] : '나와 얼마나 맞는지 선택해 주세요'}</div>
+                </>
+              ) : (
+                // 조건 문항: 기존 택1 보기
+                <div className="options">
+                  {allQuestions[qIndex].a.map(([t, v], i) => (
+                    <button key={String(v)} className={`option2 ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>
+                      <span className="opt-badge">{['①','②','③','④','⑤'][i]}</span>
+                      <span className="opt-text">{t}</span>
+                      {answers[qIndex] === v && <span className="opt-check">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="row" style={{ marginTop: 22 }}>
               <button className="secondary" onClick={prevQuestion}>이전</button>
@@ -508,15 +700,29 @@ export default function App() {
             <div className="eyebrow">YOUR SPORTY PROFILE</div>
             <div className="result-bubble">{profile.emoji}</div>
             <div className="result-title">{profile.name}</div>
+            {typeCode && <div style={{ fontSize: 13, fontWeight: 800, color: '#4a8f5f', letterSpacing: 2, marginBottom: 6 }}>{typeCode}</div>}
             <p>{profile.desc}</p>
-            {conditionLabels(conditions).length > 0 && (
+            {axes && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-                {conditionLabels(conditions).map((label) => (
-                  <span className="pill" key={label}>✓ {label}</span>
-                ))}
+                <span className="pill">✓ {axes.social >= 0.5 ? '함께' : '혼자'}</span>
+                <span className="pill">✓ {axes.power >= 0.5 ? '활동적' : '차분'}</span>
+                <span className="pill">✓ {axes.outdoor >= 0.5 ? '야외' : '실내'}</span>
+                <span className="pill">✓ {axes.novel >= 0.5 ? '이색' : '보편'}</span>
+                {conditions.skill === 'beginner' && <span className="pill">✓ 입문</span>}
+                {conditions.skill === 'inter' && <span className="pill">✓ 중급</span>}
               </div>
             )}
             <div className="section-head"><h2>이런 스포츠를 추천해요</h2><span>FOR YOU</span></div>
+            {sharedView && (
+              <p style={{ fontSize: 12, color: '#2b5fb3', background: '#e7f0ff', padding: '9px 12px', borderRadius: 12, margin: '0 0 10px' }}>
+                🔗 공유받은 유형 결과예요. 실력 조건 없이 유형만 반영했어요. 직접 진단하면 더 정확해요.
+              </p>
+            )}
+            {recRelaxed && !sharedView && (
+              <p style={{ fontSize: 12, color: '#c2561f', background: '#fff0e6', padding: '9px 12px', borderRadius: 12, margin: '0 0 10px' }}>
+                ⚠️ 고른 조건에 딱 맞는 종목이 적어, 조건을 조금 넓혀서 추천했어요.
+              </p>
+            )}
             <div className="rec-cards">
               {(recommendedSports.length ? recommendedSports : []).map((s, i) => (
                 <div
@@ -537,12 +743,70 @@ export default function App() {
                         {[1,2,3,4,5].map((n) => <span key={n} className={`sc2-seg ${n <= s.difficulty ? 'on' : ''}`} style={{ width: 14 }} />)}
                       </span>
                     </div>
-                    <p className="rec-why">💡 {recommendReason(profileKey)}</p>
+                    <p className="rec-why">💡 {recommendReason(typeCode, s, conditions)}</p>
                   </div>
                   <span className="rec-more">자세히 ↗</span>
                 </div>
               ))}
             </div>
+
+            {/* 추천 종목 하러 가기: 탑3 중 하나 선택 → 그 종목으로 지역 시설 찾기 */}
+            <div className="section-head"><h2>어떤 종목 하러 갈까요?</h2><span>종목 선택</span></div>
+            <p style={{ marginBottom: 8 }}>위 추천 중 하나를 고르고 지역을 선택하면, 그 지역에서 할 수 있는 곳을 찾아드려요.</p>
+            <div className="filters" style={{ marginBottom: 10 }}>
+              {recommendedSports.map((s) => (
+                <button
+                  key={s.id}
+                  className={`filter ${placeSport?.id === s.id ? 'active' : ''}`}
+                  onClick={() => setPlaceSport(s)}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+            <select className="search" value={region} onChange={(e) => setRegion(e.target.value)} style={{ appearance: 'auto' }}>
+              {REGIONS.map((r) => <option key={r} value={r}>{r === '지역 선택' ? '📍 지역(시·도) 선택' : r}</option>)}
+            </select>
+
+            {placesLoading ? (
+              <div className="panel saved-empty">시설 정보를 불러오는 중이에요...</div>
+            ) : region === '지역 선택' ? (
+              <div className="panel saved-empty">위에서 지역을 고르면 해당 지역의 추천 종목 시설을 보여드려요.</div>
+            ) : recommendedPlaces.length ? (
+              <>
+                {recommendedPlaces.map((p) => (
+                  <div className="place" key={p.id}>
+                    <div className="place-top">
+                      <div><strong>{p.emoji} {p.name}</strong><p>{p.operator} · {p.sport}</p></div>
+                      <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>{saved.includes(p.id) ? '♥ 저장됨' : '♡ 저장'}</button>
+                    </div>
+                    <div className="place-meta">
+                      <span>{p.kind}</span><span>{p.type}</span><span>{p.region}</span>
+                    </div>
+                    <div className="place-actions">
+                      <div><div className="price">{p.price}</div><p>{p.desc}</p></div>
+                      {p.link && (
+                        <a className="link-btn" style={{ textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 정보 ↗</a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+                <p className="note">{region} 지역에서 "{placeSport?.name}"을(를) 할 수 있는 공공 체육시설입니다. 구체적인 지점·요금·예약은 공식 페이지에서 확인하세요.</p>
+              </>
+            ) : (
+              <div className="panel saved-empty">
+                {`${region} 지역에 등록된 "${placeSport?.name || '종목'}" 시설이 아직 없어요. 네이버 지도에서 실제 시설(공공·사설)을 찾아보세요.`}
+                <a
+                  className="link-btn"
+                  style={{ display: 'inline-block', marginTop: 12, textDecoration: 'none' }}
+                  href={`https://map.naver.com/p/search/${encodeURIComponent((region + ' ' + (placeSport?.name || '체육시설')).trim())}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  🗺️ 네이버 지도에서 "{region} {placeSport?.name || '체육시설'}" 찾기
+                </a>
+              </div>
+            )}
 
             {/* 결과 공유 */}
             <button
@@ -561,91 +825,42 @@ export default function App() {
           </section>
         )}
 
-        {/* 체험(제거됨) */}
-        {false && page === 'experience' && (
+        {/* 내 주변 (위치 기반 시설 찾기) */}
+        {page === 'nearby' && (
           <section className="page active">
-            <div className="eyebrow">EXPERIENCE</div>
-            <h1>지역에서<br />직접 경험하기</h1>
-            <p>지역과 종목을 선택하면, 그 지역의 공공 체육시설을 안내하고 없으면 가장 가까운 지역을 알려드려요.</p>
-            <select className="search" value={region} onChange={(e) => setRegion(e.target.value)} style={{ appearance: 'auto' }}>
-              {REGIONS.map((r) => <option key={r} value={r}>{r === '지역 선택' ? '📍 지역 선택 (예: 서울)' : r}</option>)}
-            </select>
-            <input className="search" placeholder="종목 또는 시설명 검색 (예: 수영, 청소년수련관)" value={term} onChange={(e) => setTerm(e.target.value)} />
-            <div className="filters">
-              {FILTERS.map((f) => (
-                <button key={f} className={`filter ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>{f}</button>
-              ))}
-            </div>
-            <div className="row" style={{ margin: '4px 0 12px' }}>
-              <b style={{ fontSize: 12 }}>공공 체육시설</b><span className="pill">공식 정보 연결</span>
-            </div>
+            <div className="eyebrow">NEAR ME</div>
+            <h1>내 주변에서<br />운동할 곳 찾기</h1>
+            <p>위치를 한 번 잡아두면, 아래 종목을 누르는 순간 내 위치에서 가까운 시설이 지도에 바로 떠요. 따로 검색할 필요 없어요.</p>
 
-            {/* 내 위치 기반 종목 검색 안내 */}
-            {nearestInfo && (
-              <div className="panel" style={{ marginBottom: 12 }}>
-                {nearestInfo.none ? (
-                  <p>"{term}" 관련 등록 시설이 없어요. 아래 네이버 지도에서 찾아보세요.</p>
-                ) : nearestInfo.inMyRegion ? (
-                  <>
-                    <h3 style={{ margin: 0 }}>✅ 내 주변에 "{term}" 할 수 있는 곳이 있어요!</h3>
-                    <p style={{ marginTop: 6 }}>{nearestInfo.nearest.emoji} {nearestInfo.nearest.name} · {nearestInfo.nearest.region}</p>
-                    <a className="link-btn" style={{ display: 'inline-block', marginTop: 8, textDecoration: 'none' }} href={nearestInfo.nearest.link} target="_blank" rel="noreferrer">네이버 지도에서 보기 ↗</a>
-                  </>
-                ) : (
-                  <>
-                    <h3 style={{ margin: 0 }}>근처에는 없지만, 가장 가까운 곳은…</h3>
-                    <p style={{ marginTop: 6 }}>{nearestInfo.nearest.emoji} {nearestInfo.nearest.name} · {nearestInfo.nearest.region} <b>(약 {nearestInfo.nearest.dist}km)</b></p>
-                    <a className="link-btn" style={{ display: 'inline-block', marginTop: 8, textDecoration: 'none' }} href={nearestInfo.nearest.link} target="_blank" rel="noreferrer">네이버 지도에서 보기 ↗</a>
-                  </>
-                )}
-              </div>
+            {/* 1) 현재 위치 (한 번만 잡으면 모든 버튼이 내 위치 기준으로 열림) */}
+            <button className="primary" style={{ width: '100%', padding: 14, marginTop: 4 }} onClick={useMyLocation} disabled={locating}>
+              {locating ? '📍 현재 위치 확인 중…' : myCoords ? '📍 내 위치 적용됨 ✓ (다시 잡기)' : '📍 먼저 내 위치 잡기'}
+            </button>
+            {!myCoords && (
+              <p style={{ fontSize: 12, color: '#858b81', margin: '8px 2px 0' }}>
+                위치를 허용하면 더 정확해요. 안 잡아도 아래 버튼은 작동하지만 지역이 넓게 잡혀요.
+              </p>
             )}
-            {placesLoading ? (
-              <div className="panel saved-empty">공공시설 정보를 불러오는 중이에요...</div>
-            ) : visiblePlaces.length ? (
-              visiblePlaces.map((p) => (
-                <div className="place" key={p.id}>
-                  <div className="place-top">
-                    <div><strong>{p.emoji} {p.name}</strong><p>{p.operator} · {p.sport}</p></div>
-                    <button className="secondary" style={{ padding: '7px 9px' }} onClick={() => savePlace(p.id)}>{saved.includes(p.id) ? '♥ 저장됨' : '♡ 저장'}</button>
-                  </div>
-                  <div className="place-meta"><span>{p.kind}</span><span>{p.type}</span><span>{p.region} 지역</span></div>
-                  <div className="place-actions">
-                    <div><div className="price">{p.price}</div><p>{p.desc}</p></div>
-                    {p.link ? (
-                      <a className="link-btn" style={{ textDecoration: 'none' }} href={p.link} target="_blank" rel="noreferrer">공식 정보 ↗</a>
-                    ) : (
-                      <button className="link-btn" onClick={() => showToast('공식 페이지 정보를 준비 중이에요.')}>정보 보기 ↗</button>
-                    )}
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="panel saved-empty">
-                {region === '지역 선택'
-                  ? '등록된 시설 중 조건에 맞는 곳이 없어요. 아래에서 네이버 지도로 바로 찾아보세요.'
-                  : `SPORTY에 등록된 ${region} 지역 "${term || filter}" 시설이 아직 없어요. 네이버 지도에서 실제 시설(공공·민간)을 찾아보세요.`}
-                <br />
+
+            {/* 2) 종목 바로가기 — 핵심. 누르면 내 좌표 중심 네이버 지도가 바로 열림(입력 0) */}
+            <div className="section-head" style={{ marginTop: 18 }}><h2>종목별로 바로 찾기</h2><span>{myCoords ? '내 위치 기준' : '위치 잡으면 더 정확'}</span></div>
+            <div className="shortcut-grid">
+              {NEARBY_SHORTCUTS.map((s) => (
                 <a
-                  className="link-btn"
-                  style={{ display: 'inline-block', marginTop: 12, textDecoration: 'none' }}
-                  href={`https://map.naver.com/p/search/${encodeURIComponent(((region !== '지역 선택' ? region + ' ' : '') + (term || '체육시설')).trim())}`}
+                  key={s.label}
+                  className="shortcut"
+                  href={naverNearbyUrl(s.q, myCoords)}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => showToast(`${s.label} — 네이버 지도에서 열어요`)}
                 >
-                  🗺️ 네이버 지도에서 "{(region !== '지역 선택' ? region + ' ' : '') + (term || '체육시설')}" 찾기
+                  <span className="shortcut-emoji">{s.emoji}</span>
+                  <span className="shortcut-label">{s.label}</span>
+                  <span className="shortcut-go">지도 ↗</span>
                 </a>
-                <br />
-                <button
-                  className="secondary"
-                  style={{ marginTop: 10 }}
-                  onClick={() => { setTerm(''); setFilter('전체'); setRegion('지역 선택') }}
-                >
-                  필터 초기화
-                </button>
-              </div>
-            )}
-            <p className="note">전국 공공 체육시설(국민체육센터·청소년수련관·구민체육센터 등)의 유형별 안내입니다. 구체적인 지점·운영시간·요금·예약은 공공데이터포털(data.go.kr) 및 각 지자체 공식 페이지에서 확인하세요. 종목·운영 여부는 시설마다 다를 수 있습니다.</p>
+              ))}
+            </div>
+            <p className="note">버튼을 누르면 네이버 지도가 열리며 내 위치 주변의 해당 시설이 표시돼요. 사설·공공 모두 네이버 데이터 기준이라 정확합니다.</p>
           </section>
         )}
 
@@ -672,6 +887,21 @@ export default function App() {
                 </>
               )}
             </div>
+
+            {/* 진단으로 추천받은 종목 — 유형만 남고 종목을 다시 못 보던 문제 해결 */}
+            {profile && recommendedSports.length > 0 && (
+              <>
+                <div className="section-head"><h2>🎯 추천받은 종목</h2><span>최근 진단</span></div>
+                {recommendedSports.map((s, i) => (
+                  <div className="recommend" style={{ marginBottom: 8, cursor: 'pointer' }} key={s.id} onClick={() => { setSelectedSport(s); setPage('discover') }}>
+                    <div className="emoji">{i + 1}</div>
+                    <div><strong>{s.name}</strong><small>{s.category} · {s.indoorOutdoor} · 난이도 {'★'.repeat(s.difficulty)}</small></div>
+                    <span className="rec-more" style={{ marginLeft: 'auto' }}>자세히 ↗</span>
+                  </div>
+                ))}
+              </>
+            )}
+
             <div className="section-head"><h2>⭐ 관심 종목</h2><span>{savedSports.length} 저장</span></div>
             {savedSports.length ? (
               savedSports
@@ -700,6 +930,7 @@ export default function App() {
         <button className={`nav-btn ${page === 'home' ? 'active' : ''}`} onClick={() => setPage('home')}><b>⌂</b>홈</button>
         <button className={`nav-btn ${page === 'test' ? 'active' : ''}`} onClick={() => startQuiz()}><b>◉</b>성향 진단</button>
         <button className={`nav-btn ${page === 'discover' ? 'active' : ''}`} onClick={() => { setSelectedSport(null); setPage('discover') }}><b>⌖</b>종목 탐색</button>
+        <button className={`nav-btn ${page === 'nearby' ? 'active' : ''}`} onClick={() => setPage('nearby')}><b>📍</b>내 주변</button>
         <button className={`nav-btn ${page === 'mypage' ? 'active' : ''}`} onClick={() => setPage('mypage')}><b>○</b>마이</button>
       </nav>
 

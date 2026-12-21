@@ -28,8 +28,8 @@ p{line-height:1.55;color:#656b61;font-size:13px;margin:0}
 .sport-card .tag{position:absolute;right:11px;top:12px;background:var(--lime2);font-size:9px;padding:5px 7px;border-radius:20px;font-weight:800}
 .promo{background:var(--lime2);border-radius:18px;padding:17px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .promo strong{font-size:14px}.promo p{font-size:11px;margin-top:4px}
-.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,430px);height:78px;padding:9px 14px calc(9px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(15px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:20}
-.nav-btn{border:0;background:transparent;color:#92978e;font-size:10px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,430px);height:78px;padding:9px 8px calc(9px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(15px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:20}
+.nav-btn{border:0;background:transparent;color:#92978e;font-size:9.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
 .nav-btn b{font-size:19px;font-weight:500}.nav-btn.active{color:var(--ink)}.nav-btn.active b{background:var(--lime);width:34px;height:28px;border-radius:10px;display:grid;place-items:center}
 .panel{background:white;border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:11px}
 .progress{height:5px;background:#e8ebdf;border-radius:10px;overflow:hidden;margin:15px 0 23px}.progress span{display:block;height:100%;background:#a9d94a;width:0;transition:.2s}
@@ -267,6 +267,22 @@ html { scroll-behavior: smooth; }
 .opt-text { flex: 1; }
 .opt-check { color: #7fb800; font-weight: 900; font-size: 16px; }
 
+/* ===== 리커트 5점 척도 (성향 문항) ===== */
+.scale-ends {
+  display: flex; justify-content: space-between;
+  font-size: 12px; font-weight: 700; color: #858b81; margin: 2px 2px 10px;
+}
+.scale-row { display: flex; gap: 8px; }
+.scale-dot {
+  flex: 1; aspect-ratio: 1 / 1; max-width: 56px;
+  border: 2px solid #e4e8dc; border-radius: 50%;
+  background: #fff; color: #60665c; font-weight: 800; font-size: 16px;
+  cursor: pointer; transition: all .12s ease;
+}
+.scale-dot:hover { border-color: #9bcf39; background: #f3fae6; }
+.scale-dot.selected { border-color: #7fb800; background: var(--lime); color: var(--ink); transform: scale(1.06); }
+.scale-mid { text-align: center; font-size: 13px; font-weight: 700; color: #7fb800; margin-top: 12px; min-height: 18px; }
+
 /* ===== 카테고리 색상 배지 (종목 아이콘 대체) ===== */
 .sc2-badge {
   font-size: 12px; font-weight: 900; letter-spacing: -.3px;
@@ -307,3 +323,258 @@ html { scroll-behavior: smooth; }
 .rec-gauge { display: inline-flex; gap: 3px; }
 .rec-why { font-size: 12px; color: #5f6b50; line-height: 1.5; margin-top: 8px; }
 .rec-more { flex: none; align-self: center; color: #7fb800; font-weight: 800; font-size: 12px; white-space: nowrap; }
+
+
+/* ======================================================================
+   THEME: Claymorphism + Frutiger Aero (푸릇푸릇·말랑·자연)
+   기존 구조는 그대로 두고 색/질감/둥글기만 덮어쓰는 레이어.
+   되돌리려면 이 블록(또는 index.css.bak 복원)만 제거하면 됨.
+   ====================================================================== */
+:root{
+  --aero-green:#6fcf4e;      /* 신선한 잎 그린 */
+  --aero-green-d:#3fa65f;    /* 진한 그린 */
+  --aero-mint:#a7e8c4;       /* 민트 */
+  --aero-sky:#8fd3ff;        /* 하늘 */
+  --aero-lime:#c9f36b;
+  --clay-bg:#eaf7ef;
+  /* 클레이 입체 그림자: 바깥 드랍 + 안쪽 하이라이트/음영 */
+  --clay-card: 0 10px 24px rgba(63,166,95,.14), inset 0 2px 3px rgba(255,255,255,.9), inset 0 -4px 8px rgba(63,120,80,.08);
+  --clay-btn: 0 6px 14px rgba(63,166,95,.30), inset 0 2px 3px rgba(255,255,255,.55), inset 0 -4px 7px rgba(40,90,55,.22);
+  --clay-press: 0 2px 6px rgba(63,166,95,.25), inset 0 3px 6px rgba(40,90,55,.22);
+}
+
+/* 배경: 은은한 그린~민트~스카이 그라데이션 (Frutiger Aero 물빛) */
+body{
+  background:
+    radial-gradient(1200px 500px at 80% -10%, rgba(143,211,255,.45), transparent 60%),
+    radial-gradient(1000px 600px at -10% 110%, rgba(167,232,196,.5), transparent 60%),
+    linear-gradient(160deg,#dff3e6 0%, #e7f6ee 45%, #e4f1f8 100%);
+  background-attachment: fixed;
+}
+.phone{
+  background:
+    radial-gradient(900px 400px at 100% 0%, rgba(143,211,255,.22), transparent 55%),
+    linear-gradient(175deg,#f3fbf5 0%, #eef8f1 55%, #ecf5f9 100%);
+  box-shadow: 0 20px 60px rgba(40,90,55,.18);
+}
+
+/* 로고 점을 그린 그라데이션 광택으로 */
+.logo i{ background: radial-gradient(circle at 30% 30%, #b6f36b, #3fa65f); box-shadow: 0 2px 5px rgba(63,166,95,.5); width:10px; height:10px; }
+
+/* ---- 카드류: 말랑한 클레이 표면 ---- */
+.sport-card,.sport-card2,.panel,.place,.recommend,.rank-item,.step-card,.detail-card,.quiz-box,.rec-card2,.stat{
+  background: linear-gradient(170deg,#ffffff,#f3faf4);
+  border: 1px solid rgba(120,190,140,.28);
+  box-shadow: var(--clay-card);
+}
+.sport-card,.sport-card2{ border-radius: 22px; }
+.panel,.place,.detail-card,.quiz-box,.rec-card2{ border-radius: 24px; }
+.recommend,.rank-item,.step-card,.stat{ border-radius: 20px; }
+
+.sport-card:hover,.sport-card2:hover,.rec-card2:hover,.rank-item:hover,.step-card:hover{
+  transform: translateY(-3px);
+  box-shadow: 0 16px 30px rgba(63,166,95,.22), inset 0 2px 3px rgba(255,255,255,.9);
+  border-color: rgba(111,207,78,.55);
+}
+
+/* ---- 버튼: 통통한 그린 클레이 ---- */
+.primary,.vote-btn,.link-btn{
+  background: linear-gradient(170deg,#7ad95a,#3fa65f);
+  color:#0f3d22; border:0; border-radius: 16px;
+  box-shadow: var(--clay-btn);
+  text-shadow: 0 1px 0 rgba(255,255,255,.35);
+}
+.primary:hover,.vote-btn:hover,.link-btn:hover{ filter:none; transform: translateY(-1px); box-shadow: 0 9px 18px rgba(63,166,95,.36), inset 0 2px 3px rgba(255,255,255,.6), inset 0 -4px 7px rgba(40,90,55,.22); }
+.primary:active,.vote-btn:active,.link-btn:active{ transform: translateY(1px) scale(.99); box-shadow: var(--clay-press); }
+.link-btn{ border-radius: 13px; }
+
+.secondary{
+  background: linear-gradient(170deg,#ffffff,#eef7f0);
+  border:1px solid rgba(120,190,140,.4);
+  border-radius: 15px;
+  box-shadow: 0 5px 12px rgba(63,166,95,.12), inset 0 2px 3px rgba(255,255,255,.8);
+  color:#2a4a34;
+}
+.secondary:hover{ border-color: rgba(111,207,78,.6); }
+
+/* ---- 히어로: 자연 그린 그라데이션 + 물빛 하이라이트 ---- */
+.hero{
+  background:
+    radial-gradient(260px 200px at 85% 20%, rgba(143,211,255,.35), transparent 60%),
+    linear-gradient(150deg,#2f8f52 0%, #246b3f 60%, #1d5733 100%);
+  border-radius: 28px;
+  box-shadow: 0 18px 40px rgba(29,87,51,.35), inset 0 2px 4px rgba(255,255,255,.18);
+}
+.hero:after{ border-color: rgba(201,243,107,.4); }
+.hero .eyebrow{ color: var(--aero-lime); }
+.hero-mark{ color: var(--aero-lime); text-shadow: 0 4px 12px rgba(201,243,107,.4); }
+
+/* ---- promo / 칩 / 배지 ---- */
+.promo{
+  background: linear-gradient(135deg,#d7f3dd,#c3ecdf);
+  border:1px solid rgba(120,190,140,.35);
+  border-radius: 22px;
+  box-shadow: var(--clay-card);
+}
+.pill{ background: linear-gradient(135deg,#e4f6e8,#d5eede); color:#2f7046; box-shadow: inset 0 1px 2px rgba(255,255,255,.7); }
+.equip-chip{ background: linear-gradient(135deg,#e2f5e6,#cfead6); border-color: rgba(120,190,140,.45); color:#2f6b43; }
+.place-meta span{ background: linear-gradient(135deg,#eaf6ec,#ddefe1); color:#3a6b49; }
+
+/* ---- 필터 칩 ---- */
+.filter{
+  background: linear-gradient(170deg,#ffffff,#eef7f0);
+  border:1px solid rgba(120,190,140,.35);
+  border-radius: 999px;
+  box-shadow: 0 3px 8px rgba(63,166,95,.1), inset 0 1px 2px rgba(255,255,255,.8);
+  color:#3a6b49;
+}
+.filter.active{
+  background: linear-gradient(170deg,#7ad95a,#3fa65f);
+  color:#0f3d22; border-color:transparent;
+  box-shadow: var(--clay-btn);
+}
+
+/* ---- 입력/드롭다운 ---- */
+.search{
+  background: linear-gradient(170deg,#ffffff,#f1faf3);
+  border:1px solid rgba(120,190,140,.4);
+  border-radius: 16px;
+  box-shadow: inset 0 2px 5px rgba(63,120,80,.1);
+}
+.search:focus{ border-color: var(--aero-green); box-shadow: inset 0 2px 5px rgba(63,120,80,.12), 0 0 0 3px rgba(111,207,78,.18); }
+
+/* ---- 진행바 / 게이지: 그린 그라데이션 ---- */
+.progress--big span,.progress span,.gauge-seg.on,.sc2-seg.on{ background: linear-gradient(90deg,#a7e8c4,#3fa65f); }
+
+/* ---- 진단 옵션 / 척도 ---- */
+.option2{ background: linear-gradient(170deg,#ffffff,#f1faf3); border:1.5px solid rgba(120,190,140,.35); border-radius:16px; }
+.option2:hover{ border-color: var(--aero-green); background:#ecf9ef; }
+.option2.selected{ border:2px solid var(--aero-green-d); background: linear-gradient(170deg,#e4f8e6,#d5efdb); }
+.option2.selected .opt-badge{ background: linear-gradient(135deg,#7ad95a,#3fa65f); color:#0f3d22; }
+
+.scale-dot{
+  border:2px solid rgba(120,190,140,.4);
+  background: linear-gradient(170deg,#ffffff,#f1faf3);
+  box-shadow: 0 4px 9px rgba(63,166,95,.12), inset 0 2px 3px rgba(255,255,255,.8);
+  color:#3a6b49;
+}
+.scale-dot:hover{ border-color: var(--aero-green); background:#ecf9ef; }
+.scale-dot.selected{
+  border-color: transparent;
+  background: linear-gradient(170deg,#7ad95a,#3fa65f);
+  color:#0f3d22; transform: scale(1.08);
+  box-shadow: var(--clay-btn);
+}
+.scale-mid{ color: var(--aero-green-d); }
+
+/* ---- 결과 유형 버블: 말랑 그린 공 ---- */
+.result-bubble{
+  background: radial-gradient(circle at 32% 28%, #b6f36b, #3fa65f 75%);
+  box-shadow: 0 14px 28px rgba(63,166,95,.4), inset 0 4px 8px rgba(255,255,255,.5), inset 0 -8px 14px rgba(40,90,55,.3);
+}
+.recommend .emoji,.sc2-emoji{ background: linear-gradient(135deg,#e4f6e8,#cfead6); box-shadow: inset 0 2px 3px rgba(255,255,255,.7); }
+
+/* ---- 하단 네비: 유리질(에어로) ---- */
+.bottom-nav{
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(233,247,238,.92));
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-top:1px solid rgba(120,190,140,.3);
+  box-shadow: 0 -8px 24px rgba(40,90,55,.1);
+}
+.nav-btn.active{ color: var(--aero-green-d); }
+.nav-btn.active b{
+  background: linear-gradient(170deg,#7ad95a,#3fa65f);
+  color:#fff; box-shadow: 0 5px 12px rgba(63,166,95,.5), inset 0 2px 3px rgba(255,255,255,.4);
+}
+
+/* ---- 토스트 ---- */
+.toast{ background: linear-gradient(170deg,#2f8f52,#1d5733); box-shadow: 0 10px 24px rgba(29,87,51,.4); }
+
+/* 제목에 아주 옅은 그린 틴트로 통일감 */
+.eyebrow{ color:#4a8f5f; }
+
+
+/* ===== 계절 테마 가로 스크롤 카드 ===== */
+.theme-scroll{ display:flex; gap:10px; overflow-x:auto; padding:2px 2px 6px; scrollbar-width:none; }
+.theme-scroll::-webkit-scrollbar{ display:none; }
+.theme-card{
+  flex:0 0 auto; width:130px; text-align:left; cursor:pointer;
+  display:flex; flex-direction:column; gap:6px; padding:14px;
+  border-radius:18px; position:relative; overflow:hidden;
+  background:linear-gradient(170deg,#ffffff,#f3faf4);
+  border:1px solid rgba(120,190,140,.3); box-shadow:var(--clay-card);
+}
+.theme-card::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--cat-color,var(--lime)); }
+.theme-card:hover{ transform:translateY(-2px); border-color:rgba(111,207,78,.5); }
+.theme-badge{ align-self:flex-start; font-size:11px; font-weight:900; padding:5px 9px; border-radius:9px; }
+.theme-name{ font-size:14px; font-weight:900; color:var(--ink); letter-spacing:-.3px; line-height:1.25; }
+.theme-meta{ font-size:11px; color:var(--muted); }
+
+
+/* ===== 우리나라 가볼 만한 곳 (계절 명소) ===== */
+.spot-card{
+  display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--ink);
+  background:linear-gradient(170deg,#ffffff,#f3faf4);
+  border:1px solid rgba(120,190,140,.3); border-radius:18px;
+  padding:13px 15px; margin-bottom:9px; box-shadow:var(--clay-card);
+  transition:transform .12s ease, border-color .12s ease;
+}
+.spot-card:hover{ transform:translateY(-2px); border-color:rgba(111,207,78,.5); }
+.spot-emoji{
+  flex:none; width:44px; height:44px; border-radius:13px; display:grid; place-items:center;
+  font-size:22px; background:linear-gradient(135deg,#e4f6e8,#cfead6);
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.7);
+}
+.spot-body{ flex:1; min-width:0; }
+.spot-name{ display:block; font-size:14px; font-weight:900; letter-spacing:-.3px; }
+.spot-desc{ display:block; font-size:11px; color:var(--muted); margin-top:3px; }
+.spot-side{ flex:none; text-align:right; display:flex; flex-direction:column; gap:4px; align-items:flex-end; }
+.spot-region{ font-size:10px; font-weight:800; color:#3a6b49; background:#e4f6e8; padding:4px 8px; border-radius:999px; }
+.spot-go{ font-size:11px; font-weight:800; color:#3fa65f; }
+
+
+/* ===== 홈: 여정 3단계 (찾기→정하기→시작하기) ===== */
+.journey{ display:flex; flex-direction:column; gap:8px; margin:16px 0 8px; }
+.journey-step{
+  display:flex; align-items:center; gap:12px; text-align:left; cursor:pointer;
+  background:linear-gradient(170deg,#ffffff,#f3faf4);
+  border:1px solid rgba(120,190,140,.3); border-radius:16px; padding:13px 15px;
+  box-shadow:var(--clay-card); transition:transform .12s ease, border-color .12s ease;
+}
+.journey-step:hover{ transform:translateY(-1px); border-color:rgba(111,207,78,.5); }
+.journey-no{
+  flex:none; width:30px; height:30px; border-radius:10px; display:grid; place-items:center;
+  font-weight:900; font-size:14px; color:#0f3d22;
+  background:linear-gradient(170deg,#7ad95a,#3fa65f); box-shadow:var(--clay-btn);
+}
+.journey-step strong{ font-size:14px; display:block; }
+.journey-step small{ font-size:11px; color:var(--muted); }
+
+/* ===== 홈: 명소 접기(details) ===== */
+.spots-fold{
+  margin-top:12px; background:linear-gradient(170deg,#ffffff,#f3faf4);
+  border:1px solid rgba(120,190,140,.3); border-radius:16px; padding:12px 14px;
+  box-shadow:var(--clay-card);
+}
+.spots-fold summary{
+  cursor:pointer; font-weight:800; font-size:13px; color:#2f6b43; list-style:none;
+}
+.spots-fold summary::-webkit-details-marker{ display:none; }
+.spots-fold summary::after{ content:' ▾'; color:#7aa88a; }
+.spots-fold[open] summary::after{ content:' ▴'; }
+
+
+/* ===== 내 주변: 종목 바로가기 그리드 (누르면 내 위치 네이버 지도) ===== */
+.shortcut-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-bottom:10px; }
+.shortcut{
+  display:flex; flex-direction:column; align-items:center; gap:5px; text-decoration:none;
+  padding:14px 8px; border-radius:16px; color:var(--ink);
+  background:linear-gradient(170deg,#ffffff,#f3faf4);
+  border:1px solid rgba(120,190,140,.3); box-shadow:var(--clay-card);
+  transition:transform .12s ease, border-color .12s ease;
+}
+.shortcut:hover{ transform:translateY(-2px); border-color:rgba(111,207,78,.55); }
+.shortcut:active{ transform:scale(.97); }
+.shortcut-emoji{ font-size:26px; }
+.shortcut-label{ font-size:12px; font-weight:800; text-align:center; line-height:1.2; }
+.shortcut-go{ font-size:10px; font-weight:800; color:#3fa65f; }

@@ -4,10 +4,10 @@
 
 import { sports as localSports } from './data/sports.js'
 
-// 환경변수가 있으면 그걸 쓰고, 없으면 배포된 우리 조 API 주소를 기본값으로 사용
-const API_URL =
-  import.meta.env.VITE_API_URL ||
-  'https://ohvtrklas1.execute-api.ap-southeast-2.amazonaws.com/prod'
+// VITE_API_URL(.env)이 설정돼 있으면 백엔드(API Gateway→Lambda→DynamoDB)를 쓰고,
+// 없으면 코드 안의 로컬 샘플 데이터(src/data) + localStorage를 사용한다.
+// (하드코딩 기본값을 두지 않는다 → .env만 끄면 로컬 데이터로 동작)
+const API_URL = import.meta.env.VITE_API_URL || ''
 export const usingBackend = Boolean(API_URL)
 
 // 기기별 익명 사용자 ID (로그인 없이 "내 저장"을 구분하기 위함)

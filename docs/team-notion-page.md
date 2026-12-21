@@ -10,6 +10,7 @@
 - 이번 주 실제 작업 가능 시간: 팀원 A 1 시간 / 팀원 B 1 시간
 - 팀 기록 / 소스 저장소 / 현재 배포 주소:
 - 팀 기록(Notion): (팀 Notion URL 입력)
+- 개선 작업 기록(Notion): https://app.notion.com/p/43cc12f04b8281a497cbfcd16e6d986f?pvs=204
 - 소스 저장소(GitHub): (GitHub URL 입력)
 - 현재 배포 주소(AWS Amplify): (배포 URL 입력 — Sprint 1 완료 시)
 
