@@ -111,38 +111,51 @@ export const sports = [
 // 카테고리 목록(DISCOVER 필터용)
 export const categories = ['전체', ...Array.from(new Set(sports.map((s) => s.category)))]
 
-// ===== MBTI식 4축 점수 =====
-// 각 종목을 4개 축에서 0~1로 점수화한다. 사용자도 같은 4축을 0~1로 답하고,
-// 축 거리(유사도)가 가까운 종목을 추천한다 → 한 종목이 여러 유형에 자연스럽게 걸침.
-//   social : 0 혼자 ~ 1 함께
-//   power  : 0 차분 ~ 1 격렬
-//   outdoor: 0 실내 ~ 1 실외
-//   novel  : 0 보편 ~ 1 이색
-const INTENSE = new Set(['boxing', 'kickboxing', 'muaythai', 'jiujitsu', 'judo', 'wrestling', 'mma', 'ssireum', 'crossfit', 'icehockey', 'rugby', 'squash'])
-const UNIQUE = new Set(['scuba', 'surfing', 'windsurf', 'sup', 'kayak', 'wakeboard', 'poledance', 'breaking', 'fencing', 'curling', 'bungee', 'flyingyoga', 'archery', 'gukgung', 'ssireum', 'taekkyeon', 'boccia', 'pickleball', 'padel', 'racquetball', 'climbing', 'parkgolf', 'gateball'])
-// 명백히 함께 하는 종목(팀) / 명백히 혼자 하는 종목
-const TEAM = new Set(['soccer', 'futsal', 'basketball', 'basketball3', 'volleyball', 'beachvolley', 'baseball', 'softball', 'teeball', 'jokgu', 'handball', 'dodgeball', 'rafting'])
-const SOLO = new Set(['health', 'yoga', 'pilates', 'running', 'trailrun', 'marathon', 'swimming', 'climbing', 'hiking', 'roadcycle', 'mtb', 'jumprope', 'rowing', 'calisthenics', 'surfing', 'sup', 'archery', 'gukgung', 'shooting', 'skating', 'ski', 'snowboard', 'golf', 'screengolf'])
+// ===== 7문항 진단용 종목 태그 =====
+// 각 종목에 "성격 태그"를 부여한다. 사용자 Q1~Q3·Q5 답의 태그와 매칭해 점수를 합산.
+// Q4(환경)·Q6(강도)·Q7(시간)은 하드 필터(sports 필드로 직접 판정).
 
-export function sportAxes(s) {
-  // social
-  let social = 0.5
-  if (TEAM.has(s.id)) social = 0.9
-  else if (SOLO.has(s.id)) social = 0.1
-  else if (s.category === '구기') social = 0.8
-  else if (s.category === '투기' || s.category === '라켓') social = 0.55 // 상대 필요하나 소수
-  else if (s.category === '피트니스') social = 0.3
-  // power (격렬도) — intensity(1~5) 기반 + 투기/격렬 가점
-  let power = (s.intensity - 1) / 4 // 0~1
-  if (INTENSE.has(s.id)) power = Math.min(1, power + 0.15)
-  // outdoor
-  let outdoor = 0.5
-  if (s.indoorOutdoor === '실내') outdoor = 0.1
-  else if (s.indoorOutdoor === '실외') outdoor = 0.9
-  // novel (이색도)
-  const novel = UNIQUE.has(s.id) ? 0.9 : 0.15
-  return { social, power, outdoor, novel }
+// Q1: 무드 — 힐링·유연 / 고강도·발산 / 타격·랠리 / 아웃도어·이동
+const T_HEAL = new Set(['yoga', 'pilates', 'flyingyoga', 'balletfit', 'powerwalk', 'hiking', 'taekkyeon', 'parkgolf', 'gateball'])
+const T_BURN = new Set(['running', 'trailrun', 'marathon', 'crossfit', 'f45', 'spinning', 'health', 'jumprope', 'stairs', 'rowing', 'calisthenics', 'swimming', 'kickboxing', 'muaythai', 'wrestling', 'mma', 'zumba'])
+const T_HIT = new Set(['badminton', 'tabletennis', 'tennis', 'softtennis', 'squash', 'racquetball', 'pickleball', 'padel', 'boxing', 'volleyball', 'beachvolley', 'baseball', 'softball', 'teeball', 'jokgu', 'dodgeball', 'handball', 'archery', 'gukgung', 'darts', 'shooting', 'boccia', 'billiards', 'bowling', 'golf', 'screengolf', 'soccer', 'futsal', 'basketball', 'basketball3'])
+const T_OUT = new Set(['hiking', 'trailrun', 'roadcycle', 'mtb', 'climbing', 'ski', 'snowboard', 'surfing', 'windsurf', 'sup', 'kayak', 'rafting', 'wakeboard', 'scuba', 'skating', 'inline', 'running', 'marathon'])
+
+// Q2: 사람 — 솔로 / 소셜·그룹 / 대련·매칭
+const T_SOLO = new Set(['health', 'yoga', 'pilates', 'flyingyoga', 'bungee', 'balletfit', 'running', 'trailrun', 'marathon', 'powerwalk', 'jumprope', 'stairs', 'rowing', 'calisthenics', 'swimming', 'climbing', 'hiking', 'roadcycle', 'mtb', 'surfing', 'windsurf', 'sup', 'kayak', 'archery', 'gukgung', 'shooting', 'golf', 'screengolf', 'parkgolf', 'ski', 'snowboard', 'skating', 'inline', 'spinning', 'darts', 'billiards'])
+const T_GROUP = new Set(['soccer', 'futsal', 'basketball', 'basketball3', 'volleyball', 'beachvolley', 'baseball', 'softball', 'teeball', 'jokgu', 'handball', 'dodgeball', 'crossfit', 'f45', 'zumba', 'dancesport', 'breaking', 'rafting', 'gateball'])
+const T_DUEL = new Set(['badminton', 'tabletennis', 'tennis', 'softtennis', 'squash', 'racquetball', 'pickleball', 'padel', 'boxing', 'kickboxing', 'muaythai', 'jiujitsu', 'judo', 'taekwondo', 'hapkido', 'karate', 'kendo', 'fencing', 'wrestling', 'ssireum', 'mma', 'wushu'])
+
+// Q3: 배움 스타일 — 루틴·피트니스 / 경기·승부 / 스킬·도전
+const T_ROUTINE = new Set(['health', 'yoga', 'pilates', 'flyingyoga', 'balletfit', 'spinning', 'running', 'powerwalk', 'jumprope', 'stairs', 'rowing', 'swimming', 'crossfit', 'f45', 'zumba', 'calisthenics'])
+const T_MATCH = new Set(['soccer', 'futsal', 'basketball', 'basketball3', 'volleyball', 'beachvolley', 'baseball', 'softball', 'jokgu', 'handball', 'dodgeball', 'badminton', 'tabletennis', 'tennis', 'softtennis', 'squash', 'racquetball', 'pickleball', 'padel', 'boxing', 'kickboxing', 'muaythai', 'ssireum', 'bowling', 'boccia', 'gateball'])
+const T_SKILL = new Set(['climbing', 'trailrun', 'surfing', 'windsurf', 'sup', 'kayak', 'wakeboard', 'ski', 'snowboard', 'skating', 'inline', 'mtb', 'roadcycle', 'jiujitsu', 'judo', 'taekwondo', 'hapkido', 'karate', 'kendo', 'fencing', 'wushu', 'archery', 'gukgung', 'shooting', 'gymnastics', 'rhythmic', 'breaking', 'poledance', 'dancesport', 'golf', 'scuba', 'bungee', 'flyingyoga'])
+
+// 종목 → 태그 집합 (Q1~Q3 + 장비는 cost로 판정)
+export function sportTags(s) {
+  const t = new Set()
+  if (T_HEAL.has(s.id)) t.add('heal')
+  if (T_BURN.has(s.id)) t.add('burn')
+  if (T_HIT.has(s.id)) t.add('hit')
+  if (T_OUT.has(s.id)) t.add('out')
+  if (T_SOLO.has(s.id)) t.add('solo')
+  if (T_GROUP.has(s.id)) t.add('group')
+  if (T_DUEL.has(s.id)) t.add('duel')
+  if (T_ROUTINE.has(s.id)) t.add('routine')
+  if (T_MATCH.has(s.id)) t.add('match')
+  if (T_SKILL.has(s.id)) t.add('skill')
+  // 장비(Q5): cost low=장비 최소, mid=보통, high=풀장비
+  t.add('gear-' + s.cost) // gear-low / gear-mid / gear-high
+  return t
 }
+
+// 실외 전용(실내 불가) 종목 — Q4 '실내 필수' 시 제외
+const OUTDOOR_ONLY = new Set(['hiking', 'trailrun', 'roadcycle', 'mtb', 'ski', 'snowboard', 'surfing', 'windsurf', 'sup', 'kayak', 'rafting', 'wakeboard', 'scuba', 'marathon', 'beachvolley', 'baseball', 'softball', 'soccer', 'jokgu'])
+// 원정·시즌 종목 — Q7 '주1~2회 가볍게' 시 후순위
+const TRIP_SEASON = new Set(['ski', 'snowboard', 'wakeboard', 'surfing', 'windsurf', 'scuba', 'mtb', 'marathon', 'trailrun', 'kayak', 'rafting'])
+
+export function isOutdoorOnly(s) { return OUTDOOR_ONLY.has(s.id) }
+export function isTripSeason(s) { return TRIP_SEASON.has(s.id) }
 
 // 종목 소개 영상 링크 (유튜브 검색 결과로 연결).
 // 100종목 전부 즉시 작동하고 깨진 링크가 없도록 "〇〇 입문 방법" 검색으로 연결한다.
@@ -155,88 +168,88 @@ export function sportVideoUrl(sport) {
 // 성향 유형(A~E) + 생활조건 + 실력으로 점수화해 추천 (랜덤 없음 = 항상 동일 결과)
 // ===== 16유형 (4축 조합) + 감성 이름 =====
 // 글자: S/T(혼자/함께) · C/P(차분/격렬) · I/O(실내/실외) · F/N(보편/이색)
-// 사용자 축 벡터 → 각 축을 0.5 기준으로 글자 판정 → 4글자 코드 → 이름.
-export const TYPE_NAMES = {
-  SCIF: { name: '묵묵한 자기관리자', emoji: '🧘', desc: '혼자 차분히 실내에서 꾸준함을 쌓는 타입. 요가·필라테스·헬스처럼 내 페이스로 다지는 운동이 잘 맞아요.' },
-  SCIN: { name: '섬세한 실내 탐구가', emoji: '🎯', desc: '혼자 차분하게, 남다른 실내 종목을 파고드는 타입. 클라이밍·양궁·펜싱처럼 집중과 기술의 운동이 잘 맞아요.' },
-  SCOF: { name: '사색하는 산책자', emoji: '🌿', desc: '혼자 조용히 바깥 공기를 즐기는 타입. 등산·러닝·자전거처럼 자연 속 운동이 잘 맞아요.' },
-  SCON: { name: '자연친화 모험가', emoji: '🏞️', desc: '혼자 자연에서 색다른 도전을 즐기는 타입. 트레킹·클라이밍·패들보드처럼 자연과 어우러지는 운동이 잘 맞아요.' },
-  SPIF: { name: '스토이크 트레이너', emoji: '🏋️', desc: '혼자 격렬하게 실내에서 몰아붙이는 타입. 헬스·크로스핏·스피닝처럼 땀 쏟는 운동이 잘 맞아요.' },
-  SPIN: { name: '실내 파이터', emoji: '🥊', desc: '혼자 격렬하게, 남다른 실내 종목에 끌리는 타입. 복싱·주짓수·폴댄스처럼 강렬한 운동이 잘 맞아요.' },
-  SPOF: { name: '야외 질주러', emoji: '🏃', desc: '혼자 바깥에서 몸을 몰아붙이는 타입. 러닝·마라톤·로드사이클처럼 야외 유산소가 잘 맞아요.' },
-  SPON: { name: '익스트림 솔로', emoji: '🏄', desc: '혼자 야외에서 짜릿한 이색 운동을 즐기는 타입. 서핑·MTB·트레일러닝처럼 모험적인 운동이 잘 맞아요.' },
-  TCIF: { name: '포근한 모임러', emoji: '🤝', desc: '함께 차분하게 실내에서 어울리는 타입. 탁구·배드민턴·그룹 필라테스처럼 가볍게 함께하는 운동이 잘 맞아요.' },
-  TCIN: { name: '감성 소셜러', emoji: '💃', desc: '함께 차분하게, 남다른 실내 활동을 즐기는 타입. 댄스·발레핏·보치아처럼 어울려 즐기는 운동이 잘 맞아요.' },
-  TCOF: { name: '동네 어울림러', emoji: '🧺', desc: '함께 바깥에서 느긋하게 노는 타입. 파크골프·게이트볼·족구처럼 모여서 즐기는 야외 운동이 잘 맞아요.' },
-  TCON: { name: '야외 소셜 탐험가', emoji: '🚣', desc: '함께 야외에서 색다른 경험을 찾는 타입. 래프팅·카약·비치발리볼처럼 함께 즐기는 이색 야외 운동이 잘 맞아요.' },
-  TPIF: { name: '열혈 코트 플레이어', emoji: '🏐', desc: '함께 격렬하게 실내에서 겨루는 타입. 농구·배구·풋살처럼 땀나는 팀 스포츠가 잘 맞아요.' },
-  TPIN: { name: '팀 격투가', emoji: '🤼', desc: '함께 격렬하게, 남다른 종목에 도전하는 타입. 핸드볼·격투 클래스처럼 강도 높은 함께 운동이 잘 맞아요.' },
-  TPOF: { name: '그라운드 승부사', emoji: '⚽', desc: '함께 야외에서 뜨겁게 경쟁하는 타입. 축구·야구·3x3 농구처럼 야외 팀 스포츠가 잘 맞아요.' },
-  TPON: { name: '야외 팀 익스트림', emoji: '🏉', desc: '함께 야외에서 격렬한 이색 종목을 즐기는 타입. 수상스키·비치스포츠처럼 활동적인 팀 운동이 잘 맞아요.' },
-}
+// ===== 7문항 진단 추천 로직 =====
+// answers: { q1, q2, q3, q4, q5, q6, q7 }
+//   q1: heal|burn|hit|out   q2: solo|group|duel   q3: routine|match|skill
+//   q4: indoor|outdoor|any  q5: min|mid|any        q6: lv12|lv24|lv45   q7: light|mid|heavy
+const Q6_RANGE = { lv12: [1, 2], lv24: [2, 4], lv45: [4, 5] }
 
-// 사용자 답(취향 택1 + 성향 척도 보정)을 4축 벡터로 변환한 뒤 유형 코드 산출
-export function axesToType(axes) {
-  return (
-    (axes.social >= 0.5 ? 'T' : 'S') +
-    (axes.power >= 0.5 ? 'P' : 'C') +
-    (axes.outdoor >= 0.5 ? 'O' : 'I') +
-    (axes.novel >= 0.5 ? 'N' : 'F')
-  )
-}
+export function recommendBy7Q(answers = {}, n = 3) {
+  const { q1, q2, q3, q4, q5, q6, q7 } = answers
 
-export function typeInfo(code) {
-  return TYPE_NAMES[code] || { name: '나만의 스포츠 타입', emoji: '✨', desc: '당신의 취향에 맞는 운동을 찾아봤어요.' }
-}
-
-// 실력 하드 필터 (입문이면 어려운 종목 제외). 비용·장소는 축/추천에서 처리.
-function passesSkill(s, skill, strict) {
-  if (skill === 'beginner') {
-    if (strict && s.difficulty > 2) return false
-    if (!strict && s.difficulty > 3) return false
-  }
-  return true
-}
-
-// 추천: 사용자 4축 벡터와 가장 가까운(유사도 높은) 종목을 고른다.
-// axes: { social, power, outdoor, novel } 각 0~1. conditions: { skill }
-// 반환 { list, relaxed } — relaxed는 실력 필터를 완화했는지.
-export function recommendByAxes(axes, conditions = {}, n = 3) {
-  const skill = conditions.skill
-  // 1) 실력 하드 필터 (엄격 → 완화 → 없음)
-  let pool = sports.filter((s) => passesSkill(s, skill, true))
+  // ---- 1차 하드 필터 ----
+  let pool = sports.filter((s) => {
+    if (q4 === 'indoor' && isOutdoorOnly(s)) return false              // 실내 필수 → 실외 전용 제외
+    if (q6 && Q6_RANGE[q6]) {                                          // 강도 범위 매칭
+      const [lo, hi] = Q6_RANGE[q6]
+      if (s.intensity < lo || s.intensity > hi) return false
+    }
+    if (q5 === 'min' && s.cost === 'high') return false                // 장비 최소 → 풀장비 제외
+    return true
+  })
   let relaxed = false
-  if (pool.length < n) { pool = sports.filter((s) => passesSkill(s, skill, false)); relaxed = true }
+  if (pool.length < n) {
+    pool = sports.filter((s) => {
+      if (q4 === 'indoor' && isOutdoorOnly(s)) return false
+      if (q5 === 'min' && s.cost === 'high') return false
+      return true
+    })
+    relaxed = true
+  }
   if (pool.length < n) { pool = sports.slice(); relaxed = true }
 
-  // 2) 축 거리(가까울수록 높은 점수). 가중치: 사용자가 또렷이 고른 축일수록 영향 큼.
+  // ---- 2차 태그 점수 합산 ----
+  // 비용(Q5)·강도(Q6) 같은 '생활조건'은 성향만큼 중요하다. 조건이 맞으면 크게 더하고,
+  // 조건과 어긋나면(저비용 원하는데 비싸거나, 고른 강도대와 멀면) 감점해 상위 노출을 막는다.
+  const q6Center = { lv12: 1.5, lv24: 3, lv45: 4.5 }[q6] // 사용자가 고른 강도대의 중심값
   const scored = pool.map((s) => {
-    const a = sportAxes(s)
-    const dist =
-      Math.abs(a.social - axes.social) +
-      Math.abs(a.power - axes.power) +
-      Math.abs(a.outdoor - axes.outdoor) +
-      Math.abs(a.novel - axes.novel)
-    let score = 4 - dist // 0~4 (가까울수록 큼)
-    if (skill === 'beginner') score += (3 - Math.min(s.difficulty, 3)) * 0.3
-    if (skill === 'inter' && s.difficulty >= 3) score += 0.4
+    const tags = sportTags(s)
+    let score = 0
+    if (q1 && tags.has(q1)) score += 3   // 무드(가장 중요)
+    if (q2 && tags.has(q2)) score += 2   // 사람
+    if (q3 && tags.has(q3)) score += 2   // 배움
+
+    // 비용(Q5) 조건: 일치하면 가점, 어긋나면 감점 (저비용인데 비싼 종목은 확실히 후순위)
+    if (q5 === 'min') {
+      if (s.cost === 'low') score += 3
+      else if (s.cost === 'mid') score -= 1
+      else if (s.cost === 'high') score -= 4
+    } else if (q5 === 'mid') {
+      if (s.cost === 'mid') score += 2
+      else if (s.cost === 'low') score += 1
+      else if (s.cost === 'high') score -= 2
+    }
+    // 강도(Q6) 조건: 고른 강도대 중심에서 멀수록 감점 (중급 강도를 입문 결과 상위에 못 올림)
+    if (q6Center != null) score -= Math.abs(s.intensity - q6Center)
+
+    if (q7 === 'light' && isTripSeason(s)) score -= 2  // 가볍게 → 원정·시즌 후순위
     return { s, score }
   })
   scored.sort((a, b) => (b.score - a.score) || a.s.id.localeCompare(b.s.id))
 
-  // 3) 카테고리 다양성 (상위에서 서로 다른 카테고리 우선, 점수차 크면 점수 우선)
-  const TOL = 0.6
   const picked = []
   const usedCat = new Set()
   for (const cand of scored) {
     if (picked.length >= n) break
     if (!usedCat.has(cand.s.category)) { picked.push(cand); usedCat.add(cand.s.category); continue }
+    // 카테고리 다양화를 위해 다른 후보를 끌어올리더라도, 점수 차가 크면(1.5 초과) 다양화보다
+    // 조건 적합도(=점수)를 우선한다. 조건에 어긋나 점수가 낮은 종목이 '다양성' 핑계로 상위에
+    // 올라오던 문제(F45 사례)를 막는다.
     const bestNew = scored.find((c) => !picked.includes(c) && !usedCat.has(c.s.category))
-    if (!bestNew || cand.score - bestNew.score > TOL) { picked.push(cand); usedCat.add(cand.s.category) }
+    if (!bestNew || cand.score - bestNew.score > 1.5) { picked.push(cand); usedCat.add(cand.s.category) }
   }
   for (const cand of scored) { if (picked.length >= n) break; if (!picked.includes(cand)) picked.push(cand) }
 
-  return { list: picked.slice(0, n).map((x) => x.s), relaxed }
+  return { list: picked.slice(0, n).map((x) => x.s), relaxed, reason: reasonLine(answers) }
+}
+
+// 결과 한 줄 이유: [Q1 무드] + [Q6 강도] 요약
+const Q1_PHRASE = { heal: '조용히 숨 고르며 마음을 비우고', burn: '숨 차게 땀을 빼며 스트레스를 풀고', hit: '치고 주고받으며 짜릿하게 날리고', out: '밖으로 나가 탁 트인 기분을 느끼고' }
+const Q6_PHRASE = { lv12: '다음 날 무리 없이 개운한', lv24: "'제대로 했다' 싶은", lv45: '한계까지 불태우는' }
+export function reasonLine(answers = {}) {
+  const a = Q1_PHRASE[answers.q1] || '나에게 맞게'
+  const b = Q6_PHRASE[answers.q6] || ''
+  return `${a} 싶고, ${b} 운동을 찾는 당신에게`
 }
 
 // ===== 계절 테마 =====

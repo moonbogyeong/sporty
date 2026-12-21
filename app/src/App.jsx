@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchPlaces, fetchSaves, putSave, deleteSave, fetchVotes, voteFor, usingBackend } from './api.js'
-import { questions, conditionQuestions, answersToAxes, SCALE_LABELS } from './data/quiz.js'
-import { sports as sportsCatalog, categories as sportCategories, recommendByAxes, axesToType, typeInfo, sportVideoUrl, SEASON_THEMES, currentSeason, themeSports, weatherSuggestion } from './data/sports.js'
+import { quiz7 } from './data/quiz.js'
+import { sports as sportsCatalog, categories as sportCategories, recommendBy7Q, sportVideoUrl, SEASON_THEMES, currentSeason, themeSports, weatherSuggestion } from './data/sports.js'
 import { fetchWeather } from './weather.js'
 import { seasonSpots } from './data/spots.js'
 
@@ -54,31 +54,12 @@ const catStyle = (cat) => CAT_STYLE[cat] || { bg: '#eee', fg: '#666', label: cat
 // 유형(A~E)별 성향 키워드 (추천 이유 앞부분에 쓰임)
 const COST_PHRASE = { low: '장비·비용 부담이 적어 입문하기 좋고', mid: '비용 부담이 보통 수준이고', high: '비용은 다소 들지만 그만큼 몰입감이 있고' }
 
-// 유형 코드(4글자)의 축 성격을 한국어 조각으로
-function typeTraitPhrase(code) {
-  if (!code || code.length !== 4) return '당신의 취향'
-  const parts = []
-  parts.push(code[0] === 'T' ? '함께' : '혼자')
-  parts.push(code[1] === 'P' ? '활동적으로' : '차분하게')
-  parts.push(code[2] === 'O' ? '야외에서' : '실내에서')
-  if (code[3] === 'N') parts.push('색다르게')
-  return parts.join(' ') + ' 즐기는 취향'
-}
-
-// 종목마다 다른 추천 이유 (유형 성격 + 종목 난이도·비용·칼로리·실내외 조합)
-function recommendReason(typeCode, sport, conditions = {}) {
-  const base = typeTraitPhrase(typeCode)
-  if (!sport) return `${base}과 잘 맞아요`
-
-  const parts = []
+// 종목마다 다른 추천 이유 (난이도·비용·칼로리·실내외 특성 조합)
+function recommendReason(sport) {
+  if (!sport) return '당신의 취향과 잘 맞아요'
   const diffWord = ['', '아주 쉬운', '쉬운', '보통 난이도의', '다소 어려운', '전문적인'][sport.difficulty]
-  if (conditions.skill === 'beginner' && sport.difficulty <= 2) {
-    parts.push(`${diffWord} 입문 종목이라 처음 시작하기 좋고`)
-  } else {
-    parts.push(`${diffWord} 편이고`)
-  }
-  parts.push(`${COST_PHRASE[sport.cost] || '비용은 보통이고'} 시간당 약 ${sport.caloriesPerHour}kcal를 쓰는 ${sport.indoorOutdoor} 운동이에요`)
-  return `${base}과 잘 맞고, ${parts.join(' ')}`
+  const cost = COST_PHRASE[sport.cost] || '비용은 보통이고'
+  return `${diffWord} ${sport.indoorOutdoor} 운동이고, ${cost} 시간당 약 ${sport.caloriesPerHour}kcal를 써요`
 }
 
 // 사용자가 직접 고르는 지역 (GPS 자동 감지 안 함 → 위치 자동 노출 없음)
@@ -104,25 +85,19 @@ export default function App() {
   const [discoverCat, setDiscoverCat] = useState('전체')    // DISCOVER 카테고리 필터
   const [discoverTerm, setDiscoverTerm] = useState('')      // DISCOVER 종목 검색어
   const [recommendedSports, setRecommendedSports] = useState([]) // 진단 추천 종목(카탈로그 기반)
-  const [recRelaxed, setRecRelaxed] = useState(false)            // 조건을 일부 완화해 추천했는지
-  const [sharedView, setSharedView] = useState(false)           // 공유 링크로 진입(조건 없이 성향만)
+  const [hasResult, setHasResult] = useState(false)              // 진단 결과 존재 여부
   const [placeSport, setPlaceSport] = useState(null)            // '추천 종목 하러 가기'에서 선택한 종목
   const [votes, setVotes] = useState({})                          // 종목별 투표 수 { sportId: count }
   const [weather, setWeather] = useState(null)                    // 현재 날씨 { tempC, isRain } (날씨 테마용)
 
-  // 진단: 축 척도 8문항 + 실력 택1 1문항
-  const allQuestions = useMemo(
-    () => [
-      ...questions, // 축 척도 { q, axis, dir, scale:true }
-      ...conditionQuestions.map((c) => ({ q: c.q, a: c.a, cond: c.id })), // 실력 택1
-    ],
-    []
-  )
+  // 진단: 7문항(전부 택1)
+  const allQuestions = useMemo(() => quiz7, [])
   const [qIndex, setQIndex] = useState(0)
-  const [answers, setAnswers] = useState([])
-  const [typeCode, setTypeCode] = useState(null) // 4글자 유형 코드(예: SCIF)
-  const [conditions, setConditions] = useState({}) // { skill }
-  const [axes, setAxes] = useState(null)           // 4축 벡터 { social, power, outdoor, novel }
+  const [answers, setAnswers] = useState([])       // 인덱스별 선택 값(heal, solo, ...)
+  const [recReason, setRecReason] = useState('')   // 결과 한 줄 이유
+  // 성향 문항 보기 노출 순서(문항별로 섞음). 값·점수 로직은 그대로라 추천 결과는 불변.
+  // 진단을 시작할 때 한 번 섞고, 같은 문항을 다시 봐도 순서가 유지되도록 state에 보관.
+  const [optionOrders, setOptionOrders] = useState([])
 
   // 체험 검색/필터/저장
   const [filter, setFilter] = useState('전체')
@@ -143,25 +118,6 @@ export default function App() {
       .finally(() => setPlacesLoading(false))
 
 
-    // 공유 링크(?result=SCIF)로 들어온 경우 해당 유형 결과를 바로 연다
-    const shared = new URLSearchParams(window.location.search).get('result')
-    if (shared && typeInfo(shared) && SEASON_THEMES && /^[ST][CP][IO][FN]$/.test(shared)) {
-      // 유형 코드 → 대표 축 벡터(각 글자의 전형값)로 추천
-      const v = {
-        social: shared[0] === 'T' ? 0.85 : 0.15,
-        power: shared[1] === 'P' ? 0.85 : 0.15,
-        outdoor: shared[2] === 'O' ? 0.85 : 0.15,
-        novel: shared[3] === 'N' ? 0.85 : 0.15,
-      }
-      setAxes(v)
-      setTypeCode(shared)
-      const rec = recommendByAxes(v, {}, 3)
-      setRecommendedSports(rec.list)
-      setPlaceSport(rec.list[0] || null)
-      setSharedView(true)
-      setPage('result')
-    }
-
     fetchVotes().then(setVotes).catch(() => {})
     // 날씨 기반 테마용: 좌표 없으면 서울 기본값. 실패하면 계절 테마로 폴백.
     fetchWeather(null).then(setWeather).catch(() => {})
@@ -170,16 +126,12 @@ export default function App() {
         const profileItem = items.find((x) => x.sk === 'profile')
         if (profileItem) {
           const saved = profileItem.payload || profileItem.data
-          const v = saved?.axes || null
-          const code = saved?.code || null
-          const savedConditions = saved?.conditions || {}
-          setConditions(savedConditions)
-          if (v && code) {
-            setAxes(v)
-            setTypeCode(code)
-            const rec = recommendByAxes(v, savedConditions, 3)
+          const ans = saved?.answers || null
+          if (ans) {
+            const rec = recommendBy7Q(ans, 3)
             setRecommendedSports(rec.list)
-            setRecRelaxed(rec.relaxed)
+            setRecReason(rec.reason)
+            setHasResult(true)
             setPlaceSport(rec.list[0] || null)
           }
         }
@@ -195,9 +147,21 @@ export default function App() {
   }
 
   // --- 진단 ---
+  // 문항별 보기 노출 순서를 섞는다(Fisher–Yates). 보기의 '값(val)'은 그대로라 추천 로직에 영향 없음.
+  function buildOptionOrders() {
+    return quiz7.map((item) => {
+      const order = item.a.map((_, i) => i)
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[order[i], order[j]] = [order[j], order[i]]
+      }
+      return order
+    })
+  }
   function startQuiz(reset = false) {
     if (reset || answers.length === 0) { setQIndex(0); if (reset) setAnswers([]) }
-    setSharedView(false) // 직접 진단을 시작하면 공유 안내 해제
+    // 진단 진입 시 보기 순서를 새로 섞는다(회차마다 달라져 유형 역산 방지).
+    if (reset || optionOrders.length === 0) setOptionOrders(buildOptionOrders())
     setPage('test')
   }
   function choose(v) {
@@ -207,21 +171,15 @@ export default function App() {
     if (answers[qIndex] == null || answers[qIndex] === '') { showToast('답변을 선택해 주세요.'); return }
     if (qIndex < allQuestions.length - 1) { setQIndex(qIndex + 1); return }
 
-    // 마지막 문항 → 결과 계산
-    // 1) 축 척도 8문항 → 4축 벡터 → 유형 코드
-    const v = answersToAxes(answers)
-    const code = axesToType(v)
-    // 2) 실력 조건 (척도 문항 뒤의 택1)
-    const cond = {}
-    conditionQuestions.forEach((c, i) => { cond[c.id] = answers[questions.length + i] })
-    setAxes(v)
-    setTypeCode(code)
-    setConditions(cond)
-    const rec = recommendByAxes(v, cond, 3)
+    // 마지막 문항 → 결과 계산 (7문항 답을 {q1..q7} 객체로)
+    const ans = {}
+    quiz7.forEach((item, i) => { ans[item.id] = answers[i] })
+    const rec = recommendBy7Q(ans, 3)
     setRecommendedSports(rec.list)
-    setRecRelaxed(rec.relaxed)
+    setRecReason(rec.reason)
+    setHasResult(true)
     setPlaceSport(rec.list[0] || null)
-    putSave('profile', { axes: v, code, conditions: cond })
+    putSave('profile', { answers: ans })
       .then(() => showToast('진단 결과를 저장했어요. 마이페이지에서 다시 볼 수 있어요.'))
       .catch(() => {})
     setPage('result')
@@ -327,17 +285,18 @@ export default function App() {
       showToast('관심 체험에 저장했어요.')
     }
   }
-  // 결과를 URL로 공유 (로그인 없이 다른 기기에서도 같은 결과 열람 가능)
+  // 결과 공유: 추천 종목 + 이유를 텍스트로 복사
   function shareResult() {
-    if (!typeCode) return
-    const url = `${window.location.origin}${window.location.pathname}?result=${typeCode}`
+    if (!recommendedSports.length) return
+    const names = recommendedSports.map((s) => s.name).join(' / ')
+    const text = `[SPORTY] ${recReason}\n→ 추천: ${names}`
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(
-        () => showToast('결과 링크를 복사했어요. 친구에게 공유해 보세요!'),
-        () => showToast(url)
+      navigator.clipboard.writeText(text).then(
+        () => showToast('추천 결과를 복사했어요. 친구에게 공유해 보세요!'),
+        () => showToast(text)
       )
     } else {
-      showToast(url)
+      showToast(text)
     }
   }
   // 계절 테마(월 자동) + 날씨 보정 테마 + 한국 명소 큐레이션
@@ -350,28 +309,14 @@ export default function App() {
     return { ...sug, sports: sug.ids.map((id) => sportsCatalog.find((s) => s.id === id)).filter(Boolean) }
   }, [weather])
 
-  const profile = typeCode ? typeInfo(typeCode) : null
-
   // 결과 화면: '선택한 종목(placeSport)'을 선택한 도(道)에서 할 수 있는 시설을 찾는다.
   const recommendedPlaces = useMemo(() => {
     if (!placeSport || places.length === 0) return []
     const name = placeSport.name
-    // 1) 선택 종목과 일치하는 시설
     let matching = places.filter((p) => name.includes(p.sport) || p.sport.includes(name))
-    // 2) 도(道)를 골랐으면 그 도의 시설만
     if (region !== '지역 선택') matching = matching.filter((p) => p.region === region)
-    if (matching.length === 0) return []
-    // 3) 조건 가점 정렬
-    return matching
-      .map((p) => {
-        let score = 0
-        if (!conditions.place || conditions.place === 'any' || p.place === conditions.place) score += 1
-        if (!conditions.budget || conditions.budget === 'any' || p.budget === conditions.budget) score += 1
-        return { ...p, _score: score }
-      })
-      .sort((a, b) => b._score - a._score)
-      .slice(0, 4)
-  }, [placeSport, places, conditions, region])
+    return matching.slice(0, 4)
+  }, [placeSport, places, region])
 
   return (
     <div className="phone">
@@ -630,10 +575,10 @@ export default function App() {
           <section className="page active">
             <div className="eyebrow">FIND MY SPORT</div>
             {(() => {
-              const inType = qIndex < questions.length
-              const title = inType ? ['어떤 운동이', '나와 맞을까요?'] : ['마지막으로', '경험을 알려주세요']
-              const sub = inType ? '나와 가까운 정도를 솔직하게 선택해 주세요.' : '실력에 맞는 종목을 추천해 드려요.'
-              const badge = inType ? ['pill--type', '🧭 취향'] : ['pill--cond', '📋 경험']
+              const isPart1 = qIndex < 5 // Q1~Q5 성향 / Q6~Q7 조건
+              const title = isPart1 ? ['어떤 운동이', '나와 맞을까요?'] : ['마지막으로', '강도·시간을 알려주세요']
+              const sub = isPart1 ? '가장 끌리는 답을 가볍게 골라 주세요.' : '실제로 할 수 있는 운동을 추천해 드려요.'
+              const badge = isPart1 ? ['pill--type', '🧭 성향'] : ['pill--cond', '📋 조건']
               return (
                 <>
                   <h1>{title[0]}<br />{title[1]}</h1>
@@ -649,40 +594,23 @@ export default function App() {
 
             <div className="quiz-box">
               <div className="quiz-q">{allQuestions[qIndex].q}</div>
-              {allQuestions[qIndex].scale ? (
-                // 성향 문항: 1~5 리커트 척도 (매우 아니다 ~ 매우 그렇다)
-                <>
-                  <div className="scale-ends">
-                    <span>{SCALE_LABELS[0]}</span>
-                    <span>{SCALE_LABELS[4]}</span>
-                  </div>
-                  <div className="scale-row">
-                    {[1, 2, 3, 4, 5].map((v) => (
-                      <button
-                        key={v}
-                        className={`scale-dot ${answers[qIndex] === v ? 'selected' : ''}`}
-                        onClick={() => choose(v)}
-                        aria-label={SCALE_LABELS[v - 1]}
-                        title={SCALE_LABELS[v - 1]}
-                      >
-                        {v}
+              <div className="options">
+                {(() => {
+                  // 섞인 순서가 있으면 그 순서로, 없으면 원래 순서로 보기를 그린다.
+                  const base = allQuestions[qIndex].a
+                  const order = optionOrders[qIndex] || base.map((_, i) => i)
+                  return order.map((origIdx, displayIdx) => {
+                    const [t, v] = base[origIdx]
+                    return (
+                      <button key={String(v)} className={`option2 ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>
+                        <span className="opt-badge">{['①','②','③','④','⑤'][displayIdx]}</span>
+                        <span className="opt-text">{t}</span>
+                        {answers[qIndex] === v && <span className="opt-check">✓</span>}
                       </button>
-                    ))}
-                  </div>
-                  <div className="scale-mid">{answers[qIndex] ? SCALE_LABELS[answers[qIndex] - 1] : '나와 얼마나 맞는지 선택해 주세요'}</div>
-                </>
-              ) : (
-                // 조건 문항: 기존 택1 보기
-                <div className="options">
-                  {allQuestions[qIndex].a.map(([t, v], i) => (
-                    <button key={String(v)} className={`option2 ${answers[qIndex] === v ? 'selected' : ''}`} onClick={() => choose(v)}>
-                      <span className="opt-badge">{['①','②','③','④','⑤'][i]}</span>
-                      <span className="opt-text">{t}</span>
-                      {answers[qIndex] === v && <span className="opt-check">✓</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
+                    )
+                  })
+                })()}
+              </div>
             </div>
             <div className="row" style={{ marginTop: 22 }}>
               <button className="secondary" onClick={prevQuestion}>이전</button>
@@ -695,34 +623,17 @@ export default function App() {
         )}
 
         {/* 결과 */}
-        {page === 'result' && profile && (
+        {page === 'result' && hasResult && (
           <section className="page active">
-            <div className="eyebrow">YOUR SPORTY PROFILE</div>
-            <div className="result-bubble">{profile.emoji}</div>
-            <div className="result-title">{profile.name}</div>
-            {typeCode && <div style={{ fontSize: 13, fontWeight: 800, color: '#4a8f5f', letterSpacing: 2, marginBottom: 6 }}>{typeCode}</div>}
-            <p>{profile.desc}</p>
-            {axes && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-                <span className="pill">✓ {axes.social >= 0.5 ? '함께' : '혼자'}</span>
-                <span className="pill">✓ {axes.power >= 0.5 ? '활동적' : '차분'}</span>
-                <span className="pill">✓ {axes.outdoor >= 0.5 ? '야외' : '실내'}</span>
-                <span className="pill">✓ {axes.novel >= 0.5 ? '이색' : '보편'}</span>
-                {conditions.skill === 'beginner' && <span className="pill">✓ 입문</span>}
-                {conditions.skill === 'inter' && <span className="pill">✓ 중급</span>}
-              </div>
+            <div className="eyebrow">YOUR SPORTY RESULT</div>
+            <div className="result-bubble">🎯</div>
+            <div className="result-title">나에게 맞는 운동</div>
+            {recReason && (
+              <p style={{ fontWeight: 700, color: '#2f6b43', background: '#e4f6e8', padding: '11px 13px', borderRadius: 14, marginTop: 10 }}>
+                {recReason}
+              </p>
             )}
             <div className="section-head"><h2>이런 스포츠를 추천해요</h2><span>FOR YOU</span></div>
-            {sharedView && (
-              <p style={{ fontSize: 12, color: '#2b5fb3', background: '#e7f0ff', padding: '9px 12px', borderRadius: 12, margin: '0 0 10px' }}>
-                🔗 공유받은 유형 결과예요. 실력 조건 없이 유형만 반영했어요. 직접 진단하면 더 정확해요.
-              </p>
-            )}
-            {recRelaxed && !sharedView && (
-              <p style={{ fontSize: 12, color: '#c2561f', background: '#fff0e6', padding: '9px 12px', borderRadius: 12, margin: '0 0 10px' }}>
-                ⚠️ 고른 조건에 딱 맞는 종목이 적어, 조건을 조금 넓혀서 추천했어요.
-              </p>
-            )}
             <div className="rec-cards">
               {(recommendedSports.length ? recommendedSports : []).map((s, i) => (
                 <div
@@ -743,7 +654,7 @@ export default function App() {
                         {[1,2,3,4,5].map((n) => <span key={n} className={`sc2-seg ${n <= s.difficulty ? 'on' : ''}`} style={{ width: 14 }} />)}
                       </span>
                     </div>
-                    <p className="rec-why">💡 {recommendReason(typeCode, s, conditions)}</p>
+                    <p className="rec-why">💡 {recommendReason(s)}</p>
                   </div>
                   <span className="rec-more">자세히 ↗</span>
                 </div>
@@ -872,12 +783,9 @@ export default function App() {
             <p>진단 결과와 관심 스포츠를 이곳에서 확인할 수 있어요.</p>
             <div className="section-head"><h2>최근 진단 결과</h2></div>
             <div className="panel">
-              {profile ? (
+              {hasResult ? (
                 <>
-                  <div className="row">
-                    <div><span className="pill">MY TYPE</span><h3 style={{ marginTop: 10 }}>{profile.name}</h3><p>{profile.desc}</p></div>
-                    <div style={{ fontSize: 35 }}>{profile.emoji}</div>
-                  </div>
+                  <div><span className="pill">MY RESULT</span><p style={{ marginTop: 10 }}>{recReason}</p></div>
                   <button className="secondary" style={{ width: '100%', marginTop: 14 }} onClick={() => startQuiz(true)}>다시 진단하기</button>
                 </>
               ) : (
@@ -889,7 +797,7 @@ export default function App() {
             </div>
 
             {/* 진단으로 추천받은 종목 — 유형만 남고 종목을 다시 못 보던 문제 해결 */}
-            {profile && recommendedSports.length > 0 && (
+            {hasResult && recommendedSports.length > 0 && (
               <>
                 <div className="section-head"><h2>🎯 추천받은 종목</h2><span>최근 진단</span></div>
                 {recommendedSports.map((s, i) => (
